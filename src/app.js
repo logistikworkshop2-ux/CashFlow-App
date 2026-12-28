@@ -1238,7 +1238,7 @@
     sheetXml += '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     sheetXml += '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
     // Aktifkan mode "sesuai lebar 1 halaman" agar seluruh kolom tidak terpotong saat dicetak.
-    sheetXml += '<sheetPr><pageSetUpPr fitToPage="1"/></pageSetUpPr></sheetPr>';
+    sheetXml += '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
     // cols
     sheetXml += '<cols>';
     widths.forEach(function (w, i) {
