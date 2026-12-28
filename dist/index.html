@@ -1859,8 +1859,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     var parts = String(name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2);
     return parts.map(function (p) { return p.charAt(0).toUpperCase(); }).join('') || 'U';
   }
+  function currentMonthRange() {
+    var s = wibTodayStr();
+    var ym = s.slice(0, 7);
+    var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
+    var lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return { from: ym + '-01', to: ym + '-' + pad2(lastDay) };
+  }
   function defaultFilters() {
-    return { from: '', to: '', jenis: 'all', q: '', sort: 'desc' };
+    var r = currentMonthRange();
+    return { from: r.from, to: r.to, jenis: 'all', q: '', sort: 'desc' };
   }
   function hasFilter(f) {
     return !!(f.from || f.to || (f.jenis && f.jenis !== 'all') || f.q);
@@ -2750,9 +2758,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   /* =========================================================
    * 8. Aplikasi pengguna
    * ========================================================= */
+  function syncUserFilterInputs() {
+    var f = state.filters || {};
+    var from = $('#flt-from'); if (from) from.value = f.from || '';
+    var to = $('#flt-to'); if (to) to.value = f.to || '';
+    var jenis = $('#flt-jenis'); if (jenis) jenis.value = f.jenis || 'all';
+    var q = $('#flt-q'); if (q) q.value = f.q || '';
+    var sort = $('#flt-sort'); if (sort) sort.value = f.sort || 'desc';
+  }
   function applyUserTransactions(list) {
     state.trx = list || [];
     fillSatuanDatalist(state.trx);
+    syncUserFilterInputs();
     renderUser();
   }
 
@@ -2777,7 +2794,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     $('#sum-current').textContent = 'Saldo terkini (semua data): ' + fmtRp(sum.saldoTerkini);
     $('#user-period-label').textContent = periodLabel(f);
     renderFilterWarning('#filter-warning', f);
-    var pg = computePage(rows, state.userPage, state.userPageSize);
+    // Hasil filter (termasuk tampilan bulan berjalan) ditampilkan seluruhnya
+    // tanpa pemecahan per 10 baris. Tanpa filter, gunakan paging biasa.
+    var pg;
+    if (hasFilter(f)) {
+      pg = computePage(rows, 1, Math.max(1, rows.length || 1));
+    } else {
+      pg = computePage(rows, state.userPage, state.userPageSize);
+    }
     state.userPage = pg.page;
     renderRows($('#trx-table-body'), pg.slice, balances, { actions: true, hasFilter: hasFilter(f), startIndex: pg.start });
     updatePager(USER_PAGER, pg);
@@ -2797,11 +2821,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
   function resetUserFilters() {
     state.filters = defaultFilters();
-    $('#flt-from').value = '';
-    $('#flt-to').value = '';
-    $('#flt-jenis').value = 'all';
-    $('#flt-q').value = '';
-    $('#flt-sort').value = 'desc';
+    syncUserFilterInputs();
     state.userPage = 1;
     renderUser();
   }
@@ -2904,6 +2924,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     var sheetXml = '';
     sheetXml += '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     sheetXml += '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+    // Aktifkan mode "sesuai lebar 1 halaman" agar seluruh kolom tidak terpotong saat dicetak.
+    sheetXml += '<sheetPr><pageSetUpPr fitToPage="1"/></pageSetUpPr></sheetPr>';
     // cols
     sheetXml += '<cols>';
     widths.forEach(function (w, i) {
@@ -2935,6 +2957,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       sheetXml += '</row>';
     });
     sheetXml += '</sheetData>';
+    // Pengaturan halaman: semua kolom muat dalam 1 halaman lebar.
+    sheetXml += '<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>';
+    sheetXml += '<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>';
     // merge title cell A1:J1? keep simple, no merge
     sheetXml += '</worksheet>';
 
@@ -3127,11 +3152,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
 
-  function drawPdfFooter(doc, pageW, pageH, pageNo) {
+  function drawPdfFooter(doc, pageW, pageH, pageNo, totalPages) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
-    doc.text('Halaman ' + pageNo, pageW - 36, pageH - 18, { align: 'right' });
+    var total = totalPages || doc.getNumberOfPages();
+    doc.text('Halaman ' + pageNo + ' dari ' + total, pageW - 36, pageH - 18, { align: 'right' });
     doc.text('Dibuat ' + new Date().toLocaleString('id-ID'), 36, pageH - 18);
   }
 
@@ -3175,6 +3201,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       startY: 88,
       head: [['No', 'Tanggal', 'Uraian', 'Qty', 'Satuan', 'Harga', 'Masuk', 'Keluar', 'Saldo', 'Bukti']],
       body: body,
+      showHead: 'everyPage',
+      rowPageBreak: 'avoid',
       styles: { font: 'helvetica', fontSize: 7, cellPadding: 3.5, textColor: [30, 41, 59], lineColor: [226, 232, 240], lineWidth: 0.5, overflow: 'linebreak' },
       headStyles: { fillColor: [15, 118, 110], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7 },
       alternateRowStyles: { fillColor: [248, 250, 252] },
@@ -3190,8 +3218,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         8: { cellWidth: 64, halign: 'right', fontStyle: 'bold' },
         9: { cellWidth: 44 }
       },
-      margin: { top: 40, left: 36, right: 36, bottom: 54 },
-      didDrawPage: function (d) { drawPdfFooter(doc, pageW, pageH, d.pageNumber); }
+      margin: { top: 40, left: 36, right: 36, bottom: 54 }
     });
 
     var finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY : 600;
@@ -3213,6 +3240,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105);
     doc.text('Saldo terkini (semua data): ' + fmtRp(sum.saldoTerkini), 36, y + 14);
+    // Gambar footer dengan nomor halaman total di semua halaman (termasuk
+    // halaman yang dibuat autoTable) agar keterangan halaman tersambung.
+    var totalPages = doc.getNumberOfPages();
+    for (var pi = 1; pi <= totalPages; pi++) {
+      doc.setPage(pi);
+      drawPdfFooter(doc, pageW, pageH, pi, totalPages);
+    }
     return doc;
   }
 
