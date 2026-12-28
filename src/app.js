@@ -2649,6 +2649,8 @@
       return;
     }
     state.token = t;
+    // Tampilkan tampilan app segera agar tidak flash ke halaman login saat muat ulang.
+    try { showView('app'); } catch (e) { /* abaikan */ }
     api('me').then(function (res) {
       state.user = res && res.user ? res.user : res;
       var route = parseRouteHash() || { path: homePath(), modals: [] };
