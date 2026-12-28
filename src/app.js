@@ -2926,9 +2926,11 @@
         navEnterLogin('');
         return;
       }
-      // Gangguan jaringan/server tidak boleh menghapus token. Pengguna bisa muat ulang.
-      navEnterLogin('');
-      if (ex && ex.message) toast(ex.message, 'error');
+      // Gangguan jaringan/server tidak boleh memindahkan pengguna ke halaman login.
+      // Tetap di halaman yang sedang dibuka; polling berkala akan mencoba lagi.
+      var route = parseRouteHash() || { path: nav.current.path || '/app', modals: [] };
+      nav.current = { path: route.path || nav.current.path || '/app', modals: (route.modals || []).slice() };
+      toast(ex && ex.message ? ex.message : 'Gagal memuat data dari server.', 'error');
     });
   }
 
