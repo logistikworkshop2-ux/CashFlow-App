@@ -725,6 +725,14 @@
     if (!safeBuktiUrl(t && t.bukti_url)) return '—';
     return String(t.bukti_nama || 'Bukti').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 120) || 'Bukti';
   }
+  function buktiExportUrl(t) {
+    var u = safeBuktiUrl(t && t.bukti_url);
+    if (!u) return '';
+    if (u.indexOf('drive://') === 0) return 'https://drive.google.com/file/d/' + u.slice(8) + '/view';
+    var m = /^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)\//.exec(u);
+    if (m) return u;
+    return '';
+  }
   function dataUrlToBlobUrl(dataUrl) {
     var parts = String(dataUrl || '').split(',');
     if (parts.length < 2) throw new Error('Data bukti tidak valid.');
@@ -1190,7 +1198,11 @@
         { t: 'n', v: n(t.masuk), style: 'dataMoney' },
         { t: 'n', v: n(t.keluar), style: 'dataMoney' },
         { t: 'n', v: n(balances.get(t.id)), style: 'dataMoney' },
-        { t: 's', v: buktiExportLabel(t), style: 'data' }
+        (function () {
+          var url = buktiExportUrl(t);
+          if (!url) return { t: 's', v: '—', style: 'data' };
+          return { t: 's', v: 'bukti', style: 'data', f: 'HYPERLINK("' + url + '","bukti")' };
+        })()
       ]);
     });
     pushRow([]);
@@ -1251,6 +1263,8 @@
         var styleAttr = ' s="' + styleIndex[cell.style] + '"';
         if (cell.t === 'n') {
           sheetXml += '<c r="' + addr + '" t="n"' + styleAttr + '><v>' + (isFinite(cell.v) ? cell.v : 0) + '</v></c>';
+        } else if (cell.f) {
+          sheetXml += '<c r="' + addr + '" t="str"' + styleAttr + '><f>' + escXml(cell.f) + '</f><v>' + escXml(cell.v) + '</v></c>';
         } else {
           sheetXml += '<c r="' + addr + '" t="str"' + styleAttr + '><v>' + escXml(cell.v) + '</v></c>';
         }
@@ -1368,7 +1382,7 @@
 
     addFile('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
     addFile('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
-    addFile('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Laporan" sheetId="1" r:id="rId1"/></sheets></workbook>');
+    addFile('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Laporan" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>');
     addFile('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
     addFile('xl/worksheets/sheet1.xml', sheetXml);
     addFile('xl/styles.xml', stylesXml);
@@ -1490,17 +1504,16 @@
         fmtRp(t.harga),
         n(t.masuk) > 0 ? fmtRp(t.masuk) : '—',
         n(t.keluar) > 0 ? fmtRp(t.keluar) : '—',
-        fmtRp(balances.get(t.id)),
-        buktiExportLabel(t)
+        fmtRp(balances.get(t.id))
       ];
     });
     if (!body.length) {
-      body.push([{ content: 'Tidak ada transaksi pada filter ini.', colSpan: 10, styles: { halign: 'center', textColor: [100, 116, 139] } }]);
+      body.push([{ content: 'Tidak ada transaksi pada filter ini.', colSpan: 9, styles: { halign: 'center', textColor: [100, 116, 139] } }]);
     }
 
     doc.autoTable({
       startY: 88,
-      head: [['No', 'Tanggal', 'Uraian', 'Qty', 'Satuan', 'Harga', 'Masuk', 'Keluar', 'Saldo', 'Bukti']],
+      head: [['No', 'Tanggal', 'Uraian', 'Qty', 'Satuan', 'Harga', 'Masuk', 'Keluar', 'Saldo']],
       body: body,
       showHead: 'everyPage',
       rowPageBreak: 'avoid',
@@ -1510,14 +1523,13 @@
       columnStyles: {
         0: { cellWidth: 20, halign: 'right' },
         1: { cellWidth: 44 },
-        2: { cellWidth: 'auto' },
+        2: { cellWidth: 150 },
         3: { cellWidth: 30, halign: 'right' },
         4: { cellWidth: 38 },
         5: { cellWidth: 56, halign: 'right' },
         6: { cellWidth: 60, halign: 'right' },
         7: { cellWidth: 60, halign: 'right' },
-        8: { cellWidth: 64, halign: 'right', fontStyle: 'bold' },
-        9: { cellWidth: 44 }
+        8: { cellWidth: 64, halign: 'right', fontStyle: 'bold' }
       },
       margin: { top: 40, left: 36, right: 36, bottom: 54 }
     });
@@ -1569,14 +1581,13 @@
         '<td class="num">' + (n(t.masuk) > 0 ? esc(fmtRp(t.masuk)) : '—') + '</td>' +
         '<td class="num">' + (n(t.keluar) > 0 ? esc(fmtRp(t.keluar)) : '—') + '</td>' +
         '<td class="num strong">' + esc(fmtRp(balances.get(t.id))) + '</td>' +
-        '<td>' + esc(buktiExportLabel(t)) + '</td>' +
         '</tr>';
     }).join('');
-    if (!bodyRows) bodyRows = '<tr><td class="empty" colspan="10">Tidak ada transaksi pada filter ini.</td></tr>';
+    if (!bodyRows) bodyRows = '<tr><td class="empty" colspan="9">Tidak ada transaksi pada filter ini.</td></tr>';
     return '<p class="pdf-preview-title">Laporan Keuangan</p>' +
       '<p class="pdf-preview-meta">Pengguna: ' + esc(meta.nama) + ' &middot; Periode: ' + esc(meta.period) + '</p>' +
       '<table class="pdf-preview-table">' +
-      '<thead><tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>Qty</th><th>Satuan</th><th>Harga</th><th>Masuk</th><th>Keluar</th><th>Saldo</th><th>Bukti</th></tr></thead>' +
+      '<thead><tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>Qty</th><th>Satuan</th><th>Harga</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr></thead>' +
       '<tbody>' + bodyRows + '</tbody>' +
       '</table>' +
       '<div class="pdf-preview-sum">' +
