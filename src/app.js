@@ -169,7 +169,7 @@
   }
   function defaultFilters() {
     var r = currentMonthRange();
-    return { from: r.from, to: r.to, jenis: 'all', q: '', sort: 'desc' };
+    return { from: r.from, to: r.to, jenis: 'all', q: '', sort: 'asc' };
   }
   function hasFilter(f) {
     return !!(f.from || f.to || (f.jenis && f.jenis !== 'all') || f.q);
@@ -2494,11 +2494,12 @@
     var d = state.adminDetail;
     if (!d) return;
     d.filters = defaultFilters();
-    $('#d-from').value = '';
-    $('#d-to').value = '';
-    $('#d-jenis').value = 'all';
-    $('#d-q').value = '';
-    $('#d-sort').value = 'desc';
+    var f = d.filters;
+    $('#d-from').value = f.from || '';
+    $('#d-to').value = f.to || '';
+    $('#d-jenis').value = f.jenis || 'all';
+    $('#d-q').value = f.q || '';
+    $('#d-sort').value = f.sort || 'asc';
     state.detailPage = 1;
     renderAdminDetail();
   }
