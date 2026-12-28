@@ -2542,6 +2542,9 @@
     renderRows($('#detail-table-body'), pg.slice, balances, {
       actions: true, mode: 'admin', hasFilter: hasFilter(d.filters), startIndex: pg.start
     });
+    renderCards($('#detail-cards'), pg.slice, balances, {
+      actions: true, mode: 'admin', hasFilter: hasFilter(d.filters), startIndex: pg.start
+    });
     updatePager(DETAIL_PAGER, pg);
   }
 
