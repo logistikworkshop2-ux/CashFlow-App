@@ -1249,8 +1249,8 @@
     function pushRow(cells) { sheetRows.push(cells); }
     pushRow([{ t: 's', v: 'Laporan Keuangan', style: 'title' }]);
     pushRow([{ t: 's', v: 'Pengguna', style: 'label' }, { t: 's', v: meta.nama, style: 'label' }]);
-    pushRow([{ t: 's', v: 'Periode', style: 'label' }, { t: 's', v: meta.period, style: 'label' }]);
     pushRow([{ t: 's', v: 'Lokasi', style: 'label' }, { t: 's', v: meta.lokasi || '-', style: 'label' }]);
+    pushRow([{ t: 's', v: 'Periode', style: 'label' }, { t: 's', v: meta.period, style: 'label' }]);
     pushRow([]);
     var headerCells = ['No', 'Tanggal', 'Uraian', 'Qty', 'Satuan', 'Harga', 'Masuk', 'Keluar', 'Saldo', 'Bukti'].map(function (h) {
       return { t: 's', v: h, style: 'header' };
@@ -1562,8 +1562,8 @@
     doc.setFontSize(9);
     doc.setTextColor(71, 85, 105);
     doc.text('Pengguna: ' + meta.nama, 36, 58);
-    doc.text('Periode: ' + meta.period, 36, 72);
-    doc.text('Lokasi: ' + (meta.lokasi || '-'), 36, 86);
+    doc.text('Lokasi: ' + (meta.lokasi || '-'), 36, 72);
+    doc.text('Periode: ' + meta.period, 36, 86);
 
     var body = rows.map(function (t, i) {
       return [
@@ -1656,7 +1656,7 @@
     }).join('');
     if (!bodyRows) bodyRows = '<tr><td class="empty" colspan="9">Tidak ada transaksi pada filter ini.</td></tr>';
     return '<p class="pdf-preview-title">Laporan Keuangan</p>' +
-      '<p class="pdf-preview-meta">Pengguna: ' + esc(meta.nama) + ' &middot; Periode: ' + esc(meta.period) + ' &middot; Lokasi: ' + esc(meta.lokasi || '-') + '</p>' +
+      '<p class="pdf-preview-meta">Pengguna: ' + esc(meta.nama) + ' &middot; Lokasi: ' + esc(meta.lokasi || '-') + ' &middot; Periode: ' + esc(meta.period) + '</p>' +
       '<table class="pdf-preview-table">' +
       '<thead><tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>Qty</th><th>Satuan</th><th>Harga</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr></thead>' +
       '<tbody>' + bodyRows + '</tbody>' +
@@ -2112,7 +2112,7 @@
     $('#adm-reports-meta').textContent = reports.length + ' pengguna ditemukan' + (active.length ? ' · filter: ' + active.join(', ') : ' · semua data');
 
     if (!reports.length) {
-      tbody.innerHTML = '<tr><td class="empty-cell" colspan="9">Tidak ada pengguna yang cocok dengan filter. Atur ulang filter untuk melihat semua pengguna.</td></tr>';
+      tbody.innerHTML = '<tr><td class="empty-cell" colspan="8">Tidak ada pengguna yang cocok dengan filter. Atur ulang filter untuk melihat semua pengguna.</td></tr>';
       return;
     }
     tbody.innerHTML = reports.map(function (r) {
@@ -2120,8 +2120,9 @@
         ? esc(fmtDate(r.periode_awal)) + ' – ' + esc(fmtDate(r.periode_akhir))
         : '<span class="dash">—</span>';
       return '<tr>' +
-        '<td class="cell-user"><strong>' + esc(r.nama) + '</strong><span>' + esc(r.email) + '</span></td>' +
-        '<td>' + (r.lokasi ? esc(r.lokasi) : '<span class="dash">—</span>') + '</td>' +
+        '<td class="cell-user"><strong>' + esc(r.nama) + '</strong>' +
+          (r.lokasi ? '<span>' + esc(r.lokasi) + '</span>' : '<span class="dash">—</span>') +
+          '<span>' + esc(r.email) + '</span></td>' +
         '<td class="nowrap">' + periode + '</td>' +
         '<td class="num in">' + esc(fmtRp(r.total_masuk)) + '</td>' +
         '<td class="num out">' + esc(fmtRp(r.total_keluar)) + '</td>' +
@@ -2256,7 +2257,7 @@
     $('#usr-meta').textContent = users.length + ' pengguna terdaftar · ' + aktif + ' aktif · ' +
       (users.length - aktif) + ' nonaktif';
     if (!users.length) {
-      tbody.innerHTML = '<tr><td class="empty-cell" colspan="6">Belum ada pengguna.</td></tr>';
+      tbody.innerHTML = '<tr><td class="empty-cell" colspan="5">Belum ada pengguna.</td></tr>';
       return;
     }
     tbody.innerHTML = users.map(function (u) {
@@ -2285,9 +2286,10 @@
         aksi = '<div class="row-actions">' + roleBtn + '</div>';
       }
       return '<tr>' +
-        '<td class="cell-user"><strong>' + esc(u.nama) + '</strong><span>' + esc(u.email) + '</span>' +
+        '<td class="cell-user"><strong>' + esc(u.nama) + '</strong>' +
+          (u.lokasi ? '<span>' + esc(u.lokasi) + '</span>' : '<span class="dash">—</span>') +
+          '<span>' + esc(u.email) + '</span>' +
           (u.harus_ganti_password ? ' <span class="badge badge-warn">Wajib ganti kata sandi</span>' : '') + '</td>' +
-        '<td>' + (u.lokasi ? esc(u.lokasi) : '<span class="dash">—</span>') + '</td>' +
         '<td>' + peran + '</td>' +
         '<td>' + status + '</td>' +
         '<td class="nowrap">' + esc(fmtDate(u.dibuat_pada)) + '</td>' +
