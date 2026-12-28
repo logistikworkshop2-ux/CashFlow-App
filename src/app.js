@@ -1731,7 +1731,7 @@
   /* =========================================================
    * 10. Modal manager (aksesibel, focus trap, bertumpuk)
    * ========================================================= */
-     var MODAL_IDS = ['modal-trx', 'modal-password', 'modal-user', 'modal-reset', 'modal-bukti', 'modal-bukti-view', 'modal-export', 'modal-pdf-preview', 'modal-forgot', 'modal-register', 'modal-reset-password'];
+     var MODAL_IDS = ['modal-trx', 'modal-password', 'modal-user', 'modal-user-edit', 'modal-reset', 'modal-bukti', 'modal-bukti-view', 'modal-export', 'modal-pdf-preview', 'modal-forgot', 'modal-register', 'modal-reset-password'];
   var modalStack = [];
   var modalReturnFocus = [];
 
@@ -2216,6 +2216,7 @@
     'trx_delete': 'Hapus transaksi',
     'admin_user_create': 'Buat pengguna',
     'admin_user_update:set_active': 'Ubah status pengguna',
+    'admin_user_update:update': 'Ubah data pengguna',
     'admin_user_update:reset_password': 'Atur ulang kata sandi pengguna',
     'admin_user_delete': 'Hapus pengguna',
     'admin_trx_update': 'Ubah transaksi pengguna',
@@ -2275,24 +2276,31 @@
   }
 
   function renderAdminUsers() {
-    var users = state.adminUsers;
+    var q = ($('#usr-q') ? $('#usr-q').value : '').trim().toLowerCase();
+    var users = (state.adminUsers || []).filter(function (u) {
+      if (!q) return true;
+      return String(u.nama || '').toLowerCase().includes(q) ||
+        String(u.email || '').toLowerCase().includes(q);
+    });
     var tbody = $('#usr-table-body');
     var aktif = users.filter(function (u) { return u.aktif; }).length;
-    $('#usr-meta').textContent = users.length + ' pengguna terdaftar · ' + aktif + ' aktif · ' +
-      (users.length - aktif) + ' nonaktif';
+    $('#usr-meta').textContent = users.length + ' pengguna ditemukan' +
+      (q ? ' · filter: cari "' + q + '"' : ' · semua data') +
+      ' · ' + aktif + ' aktif';
     if (!users.length) {
-      tbody.innerHTML = '<tr><td class="empty-cell" colspan="5">Belum ada pengguna.</td></tr>';
+      tbody.innerHTML = '<tr><td class="empty-cell" colspan="5">' +
+        (q ? 'Tidak ada pengguna yang cocok.' : 'Belum ada pengguna.') + '</td></tr>';
       return;
     }
     tbody.innerHTML = users.map(function (u) {
       var isUser = u.role === 'user';
       var isSelf = String(u.id) === String(state.user && state.user.id);
       var peran = u.role === 'admin'
-        ? '<span class="badge badge-admin">Pengelola</span>'
-        : '<span class="badge badge-user">Pengguna</span>';
+        ? '<button type="button" class="badge badge-admin btn-inline" data-usr-edit="' + esc(u.id) + '">Pengelola</button>'
+        : '<button type="button" class="badge badge-user btn-inline" data-usr-edit="' + esc(u.id) + '">Pengguna</button>';
       var status = u.aktif
-        ? '<span class="badge badge-on">Aktif</span>'
-        : '<span class="badge badge-off">Nonaktif</span>';
+        ? '<button type="button" class="badge badge-on btn-inline" data-usr-edit="' + esc(u.id) + '">Aktif</button>'
+        : '<button type="button" class="badge badge-off btn-inline" data-usr-edit="' + esc(u.id) + '">Nonaktif</button>';
       var items = [];
       if (!isSelf) {
         items.push(menuItem('data-usr-role', u.id, (u.role === 'admin' ? 'Jadikan Pengguna' : 'Jadikan Pengelola'), ''));
@@ -2306,7 +2314,7 @@
         ? '<span class="dash">—</span>'
         : menuWrap(items);
       return '<tr>' +
-        '<td class="cell-user"><strong>' + esc(u.nama) + '</strong>' +
+        '<td class="cell-user"><button type="button" class="link-inline" data-usr-edit="' + esc(u.id) + '"><strong>' + esc(u.nama) + '</strong></button>' +
           (u.lokasi ? '<span>' + esc(u.lokasi) + '</span>' : '<span class="dash">—</span>') +
           '<span>' + esc(u.email) + '</span>' +
           (u.harus_ganti_password ? ' <span class="badge badge-warn">Wajib ganti kata sandi</span>' : '') + '</td>' +
@@ -2401,6 +2409,74 @@
       showErr('#user-error', ex.message || 'Gagal membuat pengguna.');
     }).then(function () {
       btn.disabled = false; btn.textContent = 'Buat Pengguna';
+    });
+  }
+
+  function openUserEditModal(id) {
+    var u = findAdminUser(id);
+    if (!u) return;
+    $('#ue-id').value = u.id;
+    $('#ue-nama').value = u.nama || '';
+    $('#ue-email').value = u.email || '';
+    $('#ue-lokasi').value = u.lokasi || '';
+    $('#ue-role').value = u.role || 'user';
+    $('#ue-status').value = u.aktif ? 'true' : 'false';
+    var isAdmin = u.role === 'admin';
+    var isSelf = String(u.id) === String(state.user && state.user.id);
+    // Akun pengelola: hanya peran yang bisa diubah dari sini
+    $('#ue-nama').disabled = isAdmin;
+    $('#ue-email').disabled = isAdmin;
+    $('#ue-lokasi').disabled = isAdmin;
+    $('#ue-status').disabled = isAdmin || isSelf;
+    $('#ue-role').disabled = isSelf;
+    var hint = $('#ue-hint');
+    if (isAdmin) {
+      hint.textContent = 'Akun pengelola: hanya peran yang dapat diubah dari menu ini. Nama, surel, lokasi, dan status diubah lewat Ganti Kata Sandi.';
+    } else if (isSelf) {
+      hint.textContent = 'Anda tidak dapat mengubah peran atau status akun sendiri dari sini.';
+    } else {
+      hint.textContent = '';
+    }
+    hideErr('#user-edit-error');
+    openModalEl('modal-user-edit', '#ue-nama');
+  }
+
+  function handleUserEditSubmit(e) {
+    e.preventDefault();
+    hideErr('#user-edit-error');
+    var id = $('#ue-id').value;
+    var u = findAdminUser(id);
+    if (!u) return;
+    var btn = $('#btn-user-edit-save');
+    var isAdmin = u.role === 'admin';
+    var isSelf = String(u.id) === String(state.user && state.user.id);
+    var payload = { user_id: u.id, aksi: 'update' };
+    if (!isAdmin) {
+      var nama = $('#ue-nama').value.trim();
+      var email = $('#ue-email').value.trim().toLowerCase();
+      var lokasi = $('#ue-lokasi').value.trim();
+      if (!nama) { showErr('#user-edit-error', 'Nama wajib diisi.'); return; }
+      if (nama.length > 100) { showErr('#user-edit-error', 'Nama maksimal 100 karakter.'); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr('#user-edit-error', 'Surel tidak valid.'); return; }
+      payload.nama = nama;
+      payload.email = email;
+      payload.lokasi = lokasi;
+      payload.aktif = $('#ue-status').value === 'true';
+    }
+    if (!isSelf) {
+      payload.role = $('#ue-role').value;
+    }
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    api('admin.users.update', payload).then(function (res) {
+      closeModalEl('modal-user-edit');
+      toast('Data pengguna diperbarui.', 'success');
+      state.adminUsers = state.adminUsers.map(function (x) { return String(x.id) === String(u.id) ? res : x; });
+      renderAdminUsers();
+      return loadAdminReports();
+    }).catch(function (ex) {
+      showErr('#user-edit-error', ex.message || 'Gagal memperbarui pengguna.');
+    }).then(function () {
+      btn.disabled = false; btn.textContent = 'Simpan';
     });
   }
 
@@ -3294,7 +3370,16 @@
 
     // Kelola pengguna
     $('#btn-add-user').addEventListener('click', openUserModal);
+    var usrTimer = null;
+    function scheduleUsers() {
+      clearTimeout(usrTimer);
+      usrTimer = setTimeout(renderAdminUsers, 250);
+    }
+    var usrQ = $('#usr-q');
+    if (usrQ) usrQ.addEventListener('input', scheduleUsers);
     $('#usr-table-body').addEventListener('click', function (e) {
+      var bEdit = e.target.closest('[data-usr-edit]');
+      if (bEdit) { openUserEditModal(bEdit.getAttribute('data-usr-edit')); return; }
       var bReset = e.target.closest('[data-usr-reset]');
       if (bReset) { openResetModal(bReset.getAttribute('data-usr-reset')); return; }
       var bRole = e.target.closest('[data-usr-role]');
@@ -3370,6 +3455,7 @@
     $('#password-form').addEventListener('submit', handlePasswordSubmit);
     $('#btn-password-logout').addEventListener('click', handleLogout);
     $('#user-form').addEventListener('submit', handleUserSubmit);
+    $('#user-edit-form').addEventListener('submit', handleUserEditSubmit);
     $('#reset-form').addEventListener('submit', handleResetSubmit);
 
     // Papan ketik: Escape menutup modal teratas, Tab terjebak di dalam modal

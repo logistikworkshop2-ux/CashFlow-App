@@ -344,6 +344,10 @@ a.btn { text-decoration: none; }
 .badge-admin { background: #e0e7ff; color: #3730a3; }
 .badge-user { background: #e2e8f0; color: #334155; }
 .badge-warn { background: #fef3c7; color: #92400e; }
+.btn-inline { border: none; cursor: pointer; font: inherit; }
+.btn-inline:hover { opacity: .85; }
+.link-inline { background: none; border: none; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.link-inline:hover { text-decoration: underline; }
 .cell-user .badge-warn { margin-top: 4px; }
 body.modal-open { overflow: hidden; }
 .row-actions { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: center; }

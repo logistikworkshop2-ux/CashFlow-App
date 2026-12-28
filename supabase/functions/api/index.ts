@@ -707,6 +707,72 @@ async function actionAdminUsersUpdate(req) {
     const lokasi = String(req.lokasi == null ? '' : req.lokasi).trim().slice(0, 100);
     patch.lokasi = lokasi;
     detail = 'lokasi: ' + (lokasi || '-');
+  } else if (aksi === 'update') {
+    const isAdminTarget = String(target.role) === 'admin';
+    const parts = [];
+    // nama
+    if (req.nama !== undefined) {
+      if (isAdminTarget) throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
+      const nama = String(req.nama == null ? '' : req.nama).trim();
+      if (!nama) throw appErr('Nama wajib diisi.', 'VALIDATION');
+      if (nama.length > 100) throw appErr('Nama maksimal 100 karakter.', 'VALIDATION');
+      if (nama !== String(target.nama)) { patch.nama = nama; parts.push('nama: ' + nama); }
+    }
+    // email
+    if (req.email !== undefined) {
+      if (isAdminTarget) throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
+      const email = normalizeEmail(req.email);
+      if (!isValidEmail(email)) throw appErr('Surel tidak valid.', 'VALIDATION');
+      if (email !== String(target.email)) {
+        const existing = await findUserByEmail(email);
+        if (existing && String(existing.id) !== String(target.id)) {
+          throw appErr('Surel sudah dipakai pengguna lain.', 'CONFLICT');
+        }
+        patch.email = email; parts.push('surel: ' + email);
+      }
+    }
+    // lokasi
+    if (req.lokasi !== undefined) {
+      if (isAdminTarget) throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
+      const lokasi = String(req.lokasi == null ? '' : req.lokasi).trim().slice(0, 100);
+      if (lokasi !== String(target.lokasi || '')) { patch.lokasi = lokasi; parts.push('lokasi: ' + (lokasi || '-')); }
+    }
+    // role
+    if (req.role !== undefined) {
+      const role = String(req.role || '').trim().toLowerCase();
+      if (role !== 'user' && role !== 'admin') throw appErr('Peran tidak valid. Pilih pengguna atau pengelola.', 'VALIDATION');
+      if (String(admin.id) === String(target.id) && role !== String(target.role)) {
+        throw appErr('Anda tidak dapat mengubah peran akun sendiri.', 'FORBIDDEN');
+      }
+      if (role !== String(target.role)) {
+        if (role === 'user' && String(target.role) === 'admin') {
+          const admins = await selectAll('users');
+          const otherActiveAdmins = admins.filter(u =>
+            String(u.id) !== String(target.id) && String(u.role) === 'admin' && isTrue(u.aktif)
+          );
+          if (!otherActiveAdmins.length) {
+            throw appErr('Tidak dapat mengubah peran pengelola terakhir yang aktif.', 'FORBIDDEN');
+          }
+        }
+        patch.role = role; parts.push('peran: ' + (role === 'admin' ? 'pengelola' : 'pengguna'));
+      }
+    }
+    // aktif
+    if (req.aktif !== undefined) {
+      if (isAdminTarget) throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
+      const aktif = req.aktif === true || String(req.aktif).toLowerCase() === 'true';
+      if (aktif !== isTrue(target.aktif)) {
+        patch.aktif = aktif;
+        if (!aktif) patch.sesi_versi = Number(target.sesi_versi || 0) + 1;
+        parts.push('status: ' + (aktif ? 'aktif' : 'nonaktif'));
+      }
+    }
+    if (!Object.keys(patch).length) {
+      return publicUser(target, true);
+    }
+    await updateUser(target.id, patch);
+    await audit('admin_user_update:update', admin, String(target.email), parts.join('; ') || 'perubahan data pengguna');
+    return publicUser({ ...target, ...patch }, true);
   } else if (aksi === 'set_active') {
     if (String(target.role) !== 'user') {
       throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
