@@ -391,6 +391,27 @@ td.out { color: var(--red); font-weight: 600; }
 td.saldo { font-weight: 700; }
 .col-uraian { min-width: 200px; max-width: 340px; white-space: normal; word-break: break-word; }
 .empty-cell { padding: 36px 16px !important; text-align: center; color: var(--muted); }
+
+/* ---------- Kartu transaksi (mobile) ---------- */
+.trx-cards { display: none; }
+.trx-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,.04));
+}
+.trx-card-deleted { background: #fef2f2; opacity: .85; }
+.trx-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.trx-card-no { font-size: .72rem; font-weight: 700; color: var(--muted); }
+.trx-card-date { font-size: .82rem; font-weight: 600; color: #334155; }
+.trx-card-uraian { font-size: .9rem; font-weight: 600; color: #0f172a; margin-bottom: 8px; word-break: break-word; }
+.trx-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+.trx-card-grid > div { display: flex; flex-direction: column; }
+.trx-card-grid .lbl { font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; }
+.trx-card-grid .val { font-size: .82rem; font-weight: 600; color: #1e293b; font-variant-numeric: tabular-nums; }
+.trx-card-grid .val.in { color: var(--green); }
+.trx-card-grid .val.out { color: var(--red); }
+.trx-card-grid .val.saldo { font-weight: 700; }
+.trx-card-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+.empty-card { padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; }
 .cell-user strong { display: block; font-weight: 700; }
 .cell-user span { font-size: .76rem; color: var(--muted); }
 td .btn-sm + .btn-sm { margin-left: 4px; }
@@ -452,6 +473,8 @@ button.bukti-link:focus-visible { outline: 2px solid var(--brand); outline-offse
 
 /* ---------- Responsive ---------- */
 @media (max-width: 820px) {
+  .table-wrap { display: none; }
+  .trx-cards { display: block; }
   .summary-grid { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }
   .topbar-inner { padding: 10px 14px; }
@@ -685,6 +708,7 @@ button.bukti-link:focus-visible { outline: 2px solid var(--brand); outline-offse
           <tbody id="trx-table-body"></tbody>
         </table>
       </div>
+      <div class="trx-cards" id="trx-cards" aria-label="Daftar transaksi"></div>
       <div class="pager" id="user-pager" aria-label="Navigasi halaman tabel">
         <p class="pager-info" id="page-info" aria-live="polite">Menampilkan 0–0 dari 0 transaksi</p>
         <div class="pager-controls">
@@ -2746,6 +2770,63 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }).join('');
   }
 
+  function renderCards(container, rows, balances, opts) {
+    if (!container) return;
+    opts = opts || {};
+    if (!rows || !rows.length) {
+      var msg = opts.hasFilter
+        ? 'Tidak ada transaksi yang cocok dengan filter. Atur ulang filter untuk melihat semua data.'
+        : 'Belum ada transaksi. Klik "Tambah Transaksi" untuk mulai mencatat.';
+      var actionHtml = (!opts.hasFilter && opts.actions)
+        ? '<button class="btn btn-primary btn-sm" type="button" id="btn-empty-add-card">+ Tambah Transaksi Pertama</button>'
+        : '';
+      container.innerHTML = '<div class="empty-card">' + esc(msg) + (actionHtml ? '<br>' + actionHtml : '') + '</div>';
+      if (actionHtml) {
+        var emptyBtn = $('#btn-empty-add-card');
+        if (emptyBtn) emptyBtn.addEventListener('click', function () { openModal(null); });
+      }
+      return;
+    }
+    var offset = opts.startIndex || 0;
+    container.innerHTML = rows.map(function (t, i) {
+      var masuk = n(t.masuk), keluar = n(t.keluar);
+      var deleted = isDeletedTrx(t);
+      var saldoVal = balances.get(t.id);
+      var actHtml = '';
+      if (opts.actions) {
+        if (opts.mode === 'admin') {
+          actHtml = deleted
+            ? '<button class="btn btn-ghost btn-sm" type="button" data-adm-restore="' + esc(t.id) + '">Pulihkan</button>'
+            : '<button class="btn btn-ghost btn-sm" type="button" data-adm-edit="' + esc(t.id) + '">Edit</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" data-adm-del="' + esc(t.id) + '">Hapus</button>';
+        } else if (isLockedMonth(t.tanggal)) {
+          actHtml = '<span class="lock-note" title="Transaksi bulan sebelumnya terkunci">Terkunci</span>';
+        } else {
+          actHtml = '<button class="btn btn-ghost btn-sm" type="button" data-edit="' + esc(t.id) + '">Edit</button>' +
+            '<button class="btn btn-danger btn-sm" type="button" data-del="' + esc(t.id) + '">Hapus</button>';
+        }
+      }
+      var u = safeBuktiUrl(t && t.bukti_url);
+      var buktiHtml = u ? buktiLinkHtml(t, 'Lihat Bukti') : '<span class="dash">—</span>';
+      return '<article class="trx-card' + (deleted ? ' trx-card-deleted' : '') + '">' +
+        '<div class="trx-card-head">' +
+          '<span class="trx-card-no">#' + (offset + i + 1) + '</span>' +
+          '<span class="trx-card-date">' + esc(fmtDate(t.tanggal)) + '</span>' +
+        '</div>' +
+        '<div class="trx-card-uraian">' + esc(t.uraian) + (deleted ? ' <span class="tag-deleted">Dihapus</span>' : '') + '</div>' +
+        '<div class="trx-card-grid">' +
+          '<div><span class="lbl">Qty</span><span class="val">' + esc(fmtNum(t.qty)) + ' ' + esc(t.satuan) + '</span></div>' +
+          '<div><span class="lbl">Harga</span><span class="val">' + esc(fmtRp(t.harga)) + '</span></div>' +
+          '<div><span class="lbl">Masuk</span><span class="val in">' + (masuk > 0 ? esc(fmtRp(masuk)) : '—') + '</span></div>' +
+          '<div><span class="lbl">Keluar</span><span class="val out">' + (keluar > 0 ? esc(fmtRp(keluar)) : '—') + '</span></div>' +
+          '<div><span class="lbl">Saldo</span><span class="val saldo">' + (deleted || typeof saldoVal !== 'number' ? '—' : esc(fmtRp(saldoVal))) + '</span></div>' +
+          '<div><span class="lbl">Bukti</span><span class="val">' + buktiHtml + '</span></div>' +
+        '</div>' +
+        (opts.actions ? '<div class="trx-card-actions">' + actHtml + '</div>' : '') +
+      '</article>';
+    }).join('');
+  }
+
   function fillSatuanSelect(select, trx, current) {
     var opts = Array.from(new Set(trx.map(function (t) { return String(t.satuan || '').trim(); }).filter(Boolean)))
       .sort(function (a, b) { return a.localeCompare(b, 'id'); });
@@ -2812,6 +2893,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
     state.userPage = pg.page;
     renderRows($('#trx-table-body'), pg.slice, balances, { actions: true, hasFilter: hasFilter(f), startIndex: pg.start });
+    renderCards($('#trx-cards'), pg.slice, balances, { actions: true, hasFilter: hasFilter(f), startIndex: pg.start });
     updatePager(USER_PAGER, pg);
   }
 

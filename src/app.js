@@ -1047,6 +1047,63 @@
     }).join('');
   }
 
+  function renderCards(container, rows, balances, opts) {
+    if (!container) return;
+    opts = opts || {};
+    if (!rows || !rows.length) {
+      var msg = opts.hasFilter
+        ? 'Tidak ada transaksi yang cocok dengan filter. Atur ulang filter untuk melihat semua data.'
+        : 'Belum ada transaksi. Klik "Tambah Transaksi" untuk mulai mencatat.';
+      var actionHtml = (!opts.hasFilter && opts.actions)
+        ? '<button class="btn btn-primary btn-sm" type="button" id="btn-empty-add-card">+ Tambah Transaksi Pertama</button>'
+        : '';
+      container.innerHTML = '<div class="empty-card">' + esc(msg) + (actionHtml ? '<br>' + actionHtml : '') + '</div>';
+      if (actionHtml) {
+        var emptyBtn = $('#btn-empty-add-card');
+        if (emptyBtn) emptyBtn.addEventListener('click', function () { openModal(null); });
+      }
+      return;
+    }
+    var offset = opts.startIndex || 0;
+    container.innerHTML = rows.map(function (t, i) {
+      var masuk = n(t.masuk), keluar = n(t.keluar);
+      var deleted = isDeletedTrx(t);
+      var saldoVal = balances.get(t.id);
+      var actHtml = '';
+      if (opts.actions) {
+        if (opts.mode === 'admin') {
+          actHtml = deleted
+            ? '<button class="btn btn-ghost btn-sm" type="button" data-adm-restore="' + esc(t.id) + '">Pulihkan</button>'
+            : '<button class="btn btn-ghost btn-sm" type="button" data-adm-edit="' + esc(t.id) + '">Edit</button>' +
+              '<button class="btn btn-danger btn-sm" type="button" data-adm-del="' + esc(t.id) + '">Hapus</button>';
+        } else if (isLockedMonth(t.tanggal)) {
+          actHtml = '<span class="lock-note" title="Transaksi bulan sebelumnya terkunci">Terkunci</span>';
+        } else {
+          actHtml = '<button class="btn btn-ghost btn-sm" type="button" data-edit="' + esc(t.id) + '">Edit</button>' +
+            '<button class="btn btn-danger btn-sm" type="button" data-del="' + esc(t.id) + '">Hapus</button>';
+        }
+      }
+      var u = safeBuktiUrl(t && t.bukti_url);
+      var buktiHtml = u ? buktiLinkHtml(t, 'Lihat Bukti') : '<span class="dash">—</span>';
+      return '<article class="trx-card' + (deleted ? ' trx-card-deleted' : '') + '">' +
+        '<div class="trx-card-head">' +
+          '<span class="trx-card-no">#' + (offset + i + 1) + '</span>' +
+          '<span class="trx-card-date">' + esc(fmtDate(t.tanggal)) + '</span>' +
+        '</div>' +
+        '<div class="trx-card-uraian">' + esc(t.uraian) + (deleted ? ' <span class="tag-deleted">Dihapus</span>' : '') + '</div>' +
+        '<div class="trx-card-grid">' +
+          '<div><span class="lbl">Qty</span><span class="val">' + esc(fmtNum(t.qty)) + ' ' + esc(t.satuan) + '</span></div>' +
+          '<div><span class="lbl">Harga</span><span class="val">' + esc(fmtRp(t.harga)) + '</span></div>' +
+          '<div><span class="lbl">Masuk</span><span class="val in">' + (masuk > 0 ? esc(fmtRp(masuk)) : '—') + '</span></div>' +
+          '<div><span class="lbl">Keluar</span><span class="val out">' + (keluar > 0 ? esc(fmtRp(keluar)) : '—') + '</span></div>' +
+          '<div><span class="lbl">Saldo</span><span class="val saldo">' + (deleted || typeof saldoVal !== 'number' ? '—' : esc(fmtRp(saldoVal))) + '</span></div>' +
+          '<div><span class="lbl">Bukti</span><span class="val">' + buktiHtml + '</span></div>' +
+        '</div>' +
+        (opts.actions ? '<div class="trx-card-actions">' + actHtml + '</div>' : '') +
+      '</article>';
+    }).join('');
+  }
+
   function fillSatuanSelect(select, trx, current) {
     var opts = Array.from(new Set(trx.map(function (t) { return String(t.satuan || '').trim(); }).filter(Boolean)))
       .sort(function (a, b) { return a.localeCompare(b, 'id'); });
@@ -1113,6 +1170,7 @@
     }
     state.userPage = pg.page;
     renderRows($('#trx-table-body'), pg.slice, balances, { actions: true, hasFilter: hasFilter(f), startIndex: pg.start });
+    renderCards($('#trx-cards'), pg.slice, balances, { actions: true, hasFilter: hasFilter(f), startIndex: pg.start });
     updatePager(USER_PAGER, pg);
   }
 
