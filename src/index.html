@@ -207,25 +207,11 @@
           <h2>Monitoring Laporan Pengguna</h2>
           <p class="muted" id="adm-reports-meta">Memuat data...</p>
         </div>
-        <div class="panel-actions">
-          <button class="btn btn-ghost" id="btn-adm-export-pdf" type="button">Unduh Ringkasan PDF</button>
-          <button class="btn btn-ghost" id="btn-adm-export-excel" type="button">Unduh Ringkasan Excel</button>
-        </div>
+        <div class="panel-actions"></div>
       </div>
       <div class="card panel">
         <div class="filters" aria-label="Filter pengguna">
           <label class="field field-grow"><span>Cari Pengguna</span><input type="search" id="adm-q" placeholder="Nama atau email..."></label>
-          <label class="field"><span>Dari Tanggal</span><input type="date" id="adm-from"></label>
-          <label class="field"><span>Sampai Tanggal</span><input type="date" id="adm-to"></label>
-          <label class="field">
-            <span>Jenis</span>
-            <select id="adm-jenis">
-              <option value="all">Semua</option>
-              <option value="masuk">Masuk</option>
-              <option value="keluar">Keluar</option>
-            </select>
-          </label>
-          <div class="field field-reset"><span>&nbsp;</span><button class="btn btn-ghost" id="btn-adm-reset" type="button">Atur Ulang Filter</button></div>
         </div>
         <p class="filter-warning hidden" id="adm-filter-warning" role="alert"></p>
         <div class="table-wrap">
@@ -233,6 +219,7 @@
             <thead>
               <tr>
                 <th scope="col">Pengguna</th>
+                <th scope="col">Lokasi</th>
                 <th scope="col">Periode Data</th>
                 <th class="num" scope="col">Total Masuk</th>
                 <th class="num" scope="col">Total Keluar</th>
@@ -264,6 +251,7 @@
             <thead>
               <tr>
                 <th scope="col">Pengguna</th>
+                <th scope="col">Lokasi</th>
                 <th scope="col">Peran</th>
                 <th scope="col">Status</th>
                 <th scope="col">Dibuat</th>

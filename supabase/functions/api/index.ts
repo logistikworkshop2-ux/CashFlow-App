@@ -121,7 +121,8 @@ async function verifyPassword(password, salt, stored) {
 function publicUser(u, withMeta = false) {
   const out = {
     id: String(u.id), nama: String(u.nama), email: String(u.email),
-    role: String(u.role), harus_ganti_password: isTrue(u.harus_ganti_password)
+    role: String(u.role), harus_ganti_password: isTrue(u.harus_ganti_password),
+    lokasi: String(u.lokasi || '')
   };
   if (withMeta) {
     out.aktif = isTrue(u.aktif);
@@ -333,11 +334,12 @@ async function actionRegister(req) {
     throw appErr('Surel sudah terdaftar. Silakan masuk atau gunakan surel lain.', 'CONFLICT');
   }
   const salt = newSalt();
+  const lokasi = String(req.lokasi || '').trim().slice(0, 100);
   const row = {
     id: 'u-' + newId(), nama, email, password_salt: salt,
     password_hash: await hashPassword(password, salt),
     role: 'user', saldo_awal: 0, aktif: true,
-    harus_ganti_password: false, sesi_versi: 0
+    harus_ganti_password: false, sesi_versi: 0, lokasi
   };
   await insertRow('users', row);
   await clearLoginFail(email);
@@ -637,18 +639,19 @@ async function actionGetBukti(req) {
 /* =========================================================
  * Panel admin — 6 aksi
  * ========================================================= */
-async function createUserAccount(nama, email, password) {
+async function createUserAccount(nama, email, password, lokasi) {
   nama = validateNama(nama);
   email = normalizeEmail(email);
   if (!isValidEmail(email)) throw appErr('Surel tidak valid.', 'VALIDATION');
   const pass = validatePassword(password, email);
   if (await findUserByEmail(email)) throw appErr('Surel sudah terdaftar.', 'CONFLICT');
   const salt = newSalt();
+  lokasi = String(lokasi == null ? '' : lokasi).trim().slice(0, 100);
   const row = {
     id: 'u-' + newId(), nama, email, password_salt: salt,
     password_hash: await hashPassword(pass, salt),
     role: 'user', saldo_awal: 0, aktif: true,
-    harus_ganti_password: true, sesi_versi: 0
+    harus_ganti_password: true, sesi_versi: 0, lokasi
   };
   await insertRow('users', row);
   return publicUser(row, true);
@@ -661,7 +664,7 @@ async function actionAdminUsersList(req) {
 
 async function actionAdminUsersCreate(req) {
   const admin = await requireAdmin(req.token);
-  const user = await createUserAccount(req.nama, req.email, req.password);
+  const user = await createUserAccount(req.nama, req.email, req.password, req.lokasi);
   await audit('admin_user_create', admin, user.email, user.nama);
   return user;
 }
@@ -670,18 +673,52 @@ async function actionAdminUsersUpdate(req) {
   const admin = await requireAdmin(req.token);
   const target = await findUserById(req.user_id);
   if (!target) throw appErr('Pengguna tidak ditemukan.', 'NOT_FOUND');
-  if (String(target.role) !== 'user') {
-    throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
-  }
   const aksi = String(req.aksi || '');
   const patch = {};
   let detail = '';
-  if (aksi === 'set_active') {
+  if (aksi === 'set_role') {
+    if (String(admin.id) === String(target.id)) {
+      throw appErr('Anda tidak dapat mengubah peran akun sendiri.', 'FORBIDDEN');
+    }
+    const role = String(req.role || '').trim().toLowerCase();
+    if (role !== 'user' && role !== 'admin') {
+      throw appErr('Peran tidak valid. Pilih pengguna atau pengelola.', 'VALIDATION');
+    }
+    if (role === String(target.role)) {
+      return publicUser(target, true);
+    }
+    if (role === 'user' && String(target.role) === 'admin') {
+      const admins = await selectAll('users');
+      const otherActiveAdmins = admins.filter(u =>
+        String(u.id) !== String(target.id) &&
+        String(u.role) === 'admin' &&
+        isTrue(u.aktif)
+      );
+      if (!otherActiveAdmins.length) {
+        throw appErr('Tidak dapat mengubah peran pengelola terakhir yang aktif.', 'FORBIDDEN');
+      }
+    }
+    patch.role = role;
+    detail = role === 'admin' ? 'menjadi pengelola' : 'menjadi pengguna';
+  } else if (aksi === 'set_lokasi') {
+    if (String(target.role) !== 'user') {
+      throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
+    }
+    const lokasi = String(req.lokasi == null ? '' : req.lokasi).trim().slice(0, 100);
+    patch.lokasi = lokasi;
+    detail = 'lokasi: ' + (lokasi || '-');
+  } else if (aksi === 'set_active') {
+    if (String(target.role) !== 'user') {
+      throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
+    }
     const aktif = req.aktif === true || String(req.aktif).toLowerCase() === 'true';
     patch.aktif = aktif;
     if (!aktif) patch.sesi_versi = Number(target.sesi_versi || 0) + 1;
     detail = aktif ? 'aktif' : 'nonaktif';
   } else if (aksi === 'reset_password') {
+    if (String(target.role) !== 'user') {
+      throw appErr('Akun pengelola tidak dapat diubah dari menu Kelola Pengguna. Gunakan Ganti Kata Sandi.', 'FORBIDDEN');
+    }
     const pass = validatePassword(req.password, target.email);
     const salt = newSalt();
     patch.password_salt = salt;
@@ -766,6 +803,7 @@ async function actionAdminReports(req) {
     const s = summarizeServer(filtered, list);
     out.push({
       user_id: String(u.id), nama: String(u.nama), email: String(u.email),
+      lokasi: String(u.lokasi || ''),
       saldo_terkini: s.saldoTerkini, total_masuk: s.totalMasuk, total_keluar: s.totalKeluar,
       saldo_akhir: s.saldoAkhir, jumlah_transaksi: filtered.length,
       terakhir_diperbarui: s.lastUpdate, periode_awal: s.periodeAwal, periode_akhir: s.periodeAkhir

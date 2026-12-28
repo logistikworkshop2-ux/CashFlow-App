@@ -25,6 +25,7 @@ create table if not exists public.users (
   dibuat_pada         timestamptz not null default now(),
   harus_ganti_password boolean    not null default false,
   sesi_versi          integer     not null default 0,
+  lokasi              text        not null default '',
   token               text,
   token_expires_at    timestamptz,
   constraint users_email_lower check (email = lower(email))

@@ -767,25 +767,11 @@ button.bukti-link:focus-visible { outline: 2px solid var(--brand); outline-offse
           <h2>Monitoring Laporan Pengguna</h2>
           <p class="muted" id="adm-reports-meta">Memuat data...</p>
         </div>
-        <div class="panel-actions">
-          <button class="btn btn-ghost" id="btn-adm-export-pdf" type="button">Unduh Ringkasan PDF</button>
-          <button class="btn btn-ghost" id="btn-adm-export-excel" type="button">Unduh Ringkasan Excel</button>
-        </div>
+        <div class="panel-actions"></div>
       </div>
       <div class="card panel">
         <div class="filters" aria-label="Filter pengguna">
           <label class="field field-grow"><span>Cari Pengguna</span><input type="search" id="adm-q" placeholder="Nama atau email..."></label>
-          <label class="field"><span>Dari Tanggal</span><input type="date" id="adm-from"></label>
-          <label class="field"><span>Sampai Tanggal</span><input type="date" id="adm-to"></label>
-          <label class="field">
-            <span>Jenis</span>
-            <select id="adm-jenis">
-              <option value="all">Semua</option>
-              <option value="masuk">Masuk</option>
-              <option value="keluar">Keluar</option>
-            </select>
-          </label>
-          <div class="field field-reset"><span>&nbsp;</span><button class="btn btn-ghost" id="btn-adm-reset" type="button">Atur Ulang Filter</button></div>
         </div>
         <p class="filter-warning hidden" id="adm-filter-warning" role="alert"></p>
         <div class="table-wrap">
@@ -793,6 +779,7 @@ button.bukti-link:focus-visible { outline: 2px solid var(--brand); outline-offse
             <thead>
               <tr>
                 <th scope="col">Pengguna</th>
+                <th scope="col">Lokasi</th>
                 <th scope="col">Periode Data</th>
                 <th class="num" scope="col">Total Masuk</th>
                 <th class="num" scope="col">Total Keluar</th>
@@ -824,6 +811,7 @@ button.bukti-link:focus-visible { outline: 2px solid var(--brand); outline-offse
             <thead>
               <tr>
                 <th scope="col">Pengguna</th>
+                <th scope="col">Lokasi</th>
                 <th scope="col">Peran</th>
                 <th scope="col">Status</th>
                 <th scope="col">Dibuat</th>
@@ -1896,8 +1884,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     return { from: ym + '-01', to: ym + '-' + pad2(lastDay) };
   }
   function defaultFilters() {
-    var r = currentMonthRange();
-    return { from: r.from, to: r.to, jenis: 'all', q: '', sort: 'asc' };
+    // Filter tanggal dikosongkan secara visual; logika tabel tetap memakai
+    // bulan berjalan lewat effectiveFilters() di bawah.
+    return { from: '', to: '', jenis: 'all', q: '', sort: 'asc' };
+  }
+  function effectiveFilters(f) {
+    f = f || {};
+    if (!f.from && !f.to) {
+      var r = currentMonthRange();
+      return { from: r.from, to: r.to, jenis: f.jenis || 'all', q: f.q || '', sort: f.sort || 'asc' };
+    }
+    return { from: f.from || '', to: f.to || '', jenis: f.jenis || 'all', q: f.q || '', sort: f.sort || 'asc' };
   }
   function hasFilter(f) {
     return !!(f.from || f.to || (f.jenis && f.jenis !== 'all') || f.q);
@@ -2879,26 +2876,27 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   function renderUser() {
     var balances = computeBalances(state.trx);
     var f = state.filters;
-    var rows = applyFilters(state.trx, f);
+    var ef = effectiveFilters(f);
+    var rows = applyFilters(state.trx, ef);
     var sum = summarize(rows, balances, state.trx);
     $('#sum-masuk').textContent = fmtRp(sum.masuk);
     $('#sum-keluar').textContent = fmtRp(sum.keluar);
     $('#sum-saldo').textContent = fmtSaldoAkhir(sum.saldoAkhir);
     $('#sum-count').textContent = rows.length + ' transaksi ditampilkan';
     $('#sum-current').textContent = 'Saldo terkini (semua data): ' + fmtRp(sum.saldoTerkini);
-    $('#user-period-label').textContent = periodLabel(f);
+    $('#user-period-label').textContent = periodLabel(ef);
     renderFilterWarning('#filter-warning', f);
     // Hasil filter (termasuk tampilan bulan berjalan) ditampilkan seluruhnya
     // tanpa pemecahan per 10 baris. Tanpa filter, gunakan paging biasa.
     var pg;
-    if (hasFilter(f)) {
+    if (hasFilter(ef)) {
       pg = computePage(rows, 1, Math.max(1, rows.length || 1));
     } else {
       pg = computePage(rows, state.userPage, state.userPageSize);
     }
     state.userPage = pg.page;
-    renderRows($('#trx-table-body'), pg.slice, balances, { actions: true, hasFilter: hasFilter(f), startIndex: pg.start });
-    renderCards($('#trx-cards'), pg.slice, balances, { actions: true, hasFilter: hasFilter(f), startIndex: pg.start });
+    renderRows($('#trx-table-body'), pg.slice, balances, { actions: true, hasFilter: hasFilter(ef), startIndex: pg.start });
+    renderCards($('#trx-cards'), pg.slice, balances, { actions: true, hasFilter: hasFilter(ef), startIndex: pg.start });
     updatePager(USER_PAGER, pg);
   }
 
@@ -2923,13 +2921,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
   function currentUserExport() {
     var balances = computeBalances(state.trx);
-    var rows = applyFilters(state.trx, state.filters);
+    var ef = effectiveFilters(state.filters);
+    var rows = applyFilters(state.trx, ef);
     var sum = summarize(rows, balances, state.trx);
     return {
       rows: rows,
       balances: balances,
       sum: sum,
-      meta: { nama: state.user.nama, period: periodLabel(state.filters), saldoTerkini: sum.saldoTerkini }
+      meta: { nama: state.user.nama, period: periodLabel(ef), saldoTerkini: sum.saldoTerkini, lokasi: state.user.lokasi || '' }
     };
   }
 
@@ -2967,6 +2966,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     pushRow([{ t: 's', v: 'Laporan Keuangan', style: 'title' }]);
     pushRow([{ t: 's', v: 'Pengguna', style: 'label' }, { t: 's', v: meta.nama, style: 'label' }]);
     pushRow([{ t: 's', v: 'Periode', style: 'label' }, { t: 's', v: meta.period, style: 'label' }]);
+    pushRow([{ t: 's', v: 'Lokasi', style: 'label' }, { t: 's', v: meta.lokasi || '-', style: 'label' }]);
     pushRow([]);
     var headerCells = ['No', 'Tanggal', 'Uraian', 'Qty', 'Satuan', 'Harga', 'Masuk', 'Keluar', 'Saldo', 'Bukti'].map(function (h) {
       return { t: 's', v: h, style: 'header' };
@@ -3279,6 +3279,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     doc.setTextColor(71, 85, 105);
     doc.text('Pengguna: ' + meta.nama, 36, 58);
     doc.text('Periode: ' + meta.period, 36, 72);
+    doc.text('Lokasi: ' + (meta.lokasi || '-'), 36, 86);
 
     var body = rows.map(function (t, i) {
       return [
@@ -3298,7 +3299,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
 
     doc.autoTable({
-      startY: 88,
+      startY: 100,
       head: [['No', 'Tanggal', 'Uraian', 'Qty', 'Satuan', 'Harga', 'Masuk', 'Keluar', 'Saldo']],
       body: body,
       showHead: 'everyPage',
@@ -3371,7 +3372,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }).join('');
     if (!bodyRows) bodyRows = '<tr><td class="empty" colspan="9">Tidak ada transaksi pada filter ini.</td></tr>';
     return '<p class="pdf-preview-title">Laporan Keuangan</p>' +
-      '<p class="pdf-preview-meta">Pengguna: ' + esc(meta.nama) + ' &middot; Periode: ' + esc(meta.period) + '</p>' +
+      '<p class="pdf-preview-meta">Pengguna: ' + esc(meta.nama) + ' &middot; Periode: ' + esc(meta.period) + ' &middot; Lokasi: ' + esc(meta.lokasi || '-') + '</p>' +
       '<table class="pdf-preview-table">' +
       '<thead><tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>Qty</th><th>Satuan</th><th>Harga</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr></thead>' +
       '<tbody>' + bodyRows + '</tbody>' +
@@ -3812,18 +3813,22 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   }
 
   function renderAdminReports() {
-    var reports = state.adminReports;
+    var reports = (state.adminReports || []).slice().sort(function (a, b) {
+      var ta = String((a && a.terakhir_diperbarui) || '');
+      var tb = String((b && b.terakhir_diperbarui) || '');
+      if (ta > tb) return -1;
+      if (ta < tb) return 1;
+      return 0;
+    });
     var tbody = $('#adm-table-body');
     var f = state.adminFilters;
     renderFilterWarning('#adm-filter-warning', f);
     var active = [];
     if (f.q) active.push('cari "' + f.q + '"');
-    if (f.from || f.to) active.push('periode ' + periodLabel({ from: f.from, to: f.to }).toLowerCase());
-    if (f.jenis !== 'all') active.push('jenis ' + f.jenis);
     $('#adm-reports-meta').textContent = reports.length + ' pengguna ditemukan' + (active.length ? ' · filter: ' + active.join(', ') : ' · semua data');
 
     if (!reports.length) {
-      tbody.innerHTML = '<tr><td class="empty-cell" colspan="8">Tidak ada pengguna yang cocok dengan filter. Atur ulang filter untuk melihat semua pengguna.</td></tr>';
+      tbody.innerHTML = '<tr><td class="empty-cell" colspan="9">Tidak ada pengguna yang cocok dengan filter. Atur ulang filter untuk melihat semua pengguna.</td></tr>';
       return;
     }
     tbody.innerHTML = reports.map(function (r) {
@@ -3832,6 +3837,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         : '<span class="dash">—</span>';
       return '<tr>' +
         '<td class="cell-user"><strong>' + esc(r.nama) + '</strong><span>' + esc(r.email) + '</span></td>' +
+        '<td>' + (r.lokasi ? esc(r.lokasi) : '<span class="dash">—</span>') + '</td>' +
         '<td class="nowrap">' + periode + '</td>' +
         '<td class="num in">' + esc(fmtRp(r.total_masuk)) + '</td>' +
         '<td class="num out">' + esc(fmtRp(r.total_keluar)) + '</td>' +
@@ -3846,18 +3852,15 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   function readAdminFilters() {
     state.adminFilters = {
       q: $('#adm-q').value.trim(),
-      from: $('#adm-from').value,
-      to: $('#adm-to').value,
-      jenis: $('#adm-jenis').value
+      from: '',
+      to: '',
+      jenis: 'all'
     };
     loadAdminReports();
   }
 
   function resetAdminFilters() {
     $('#adm-q').value = '';
-    $('#adm-from').value = '';
-    $('#adm-to').value = '';
-    $('#adm-jenis').value = 'all';
     readAdminFilters();
   }
 
@@ -3969,28 +3972,38 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     $('#usr-meta').textContent = users.length + ' pengguna terdaftar · ' + aktif + ' aktif · ' +
       (users.length - aktif) + ' nonaktif';
     if (!users.length) {
-      tbody.innerHTML = '<tr><td class="empty-cell" colspan="5">Belum ada pengguna.</td></tr>';
+      tbody.innerHTML = '<tr><td class="empty-cell" colspan="6">Belum ada pengguna.</td></tr>';
       return;
     }
     tbody.innerHTML = users.map(function (u) {
       var isUser = u.role === 'user';
+      var isSelf = String(u.id) === String(state.user && state.user.id);
       var peran = u.role === 'admin'
         ? '<span class="badge badge-admin">Pengelola</span>'
         : '<span class="badge badge-user">Pengguna</span>';
       var status = u.aktif
         ? '<span class="badge badge-on">Aktif</span>'
         : '<span class="badge badge-off">Nonaktif</span>';
-      var aksi = isUser
-        ? '<div class="row-actions">' +
+      var roleBtn = isSelf ? '' :
+        '<button class="btn btn-ghost btn-sm" type="button" data-usr-role="' + esc(u.id) + '">' +
+          (u.role === 'admin' ? 'Jadikan Pengguna' : 'Jadikan Pengelola') + '</button>';
+      var aksi;
+      if (isSelf) {
+        aksi = '<span class="dash">—</span>';
+      } else if (isUser) {
+        aksi = '<div class="row-actions">' + roleBtn +
             '<button class="btn btn-ghost btn-sm" type="button" data-usr-reset="' + esc(u.id) + '">Atur Ulang Kata Sandi</button>' +
             '<button class="btn btn-ghost btn-sm" type="button" data-usr-toggle="' + esc(u.id) + '">' +
               (u.aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
             '<button class="btn btn-danger btn-sm" type="button" data-usr-del="' + esc(u.id) + '">Hapus</button>' +
-          '</div>'
-        : '<span class="dash">—</span>';
+          '</div>';
+      } else {
+        aksi = '<div class="row-actions">' + roleBtn + '</div>';
+      }
       return '<tr>' +
         '<td class="cell-user"><strong>' + esc(u.nama) + '</strong><span>' + esc(u.email) + '</span>' +
           (u.harus_ganti_password ? ' <span class="badge badge-warn">Wajib ganti kata sandi</span>' : '') + '</td>' +
+        '<td>' + (u.lokasi ? esc(u.lokasi) : '<span class="dash">—</span>') + '</td>' +
         '<td>' + peran + '</td>' +
         '<td>' + status + '</td>' +
         '<td class="nowrap">' + esc(fmtDate(u.dibuat_pada)) + '</td>' +
@@ -4012,6 +4025,27 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       return Promise.all([loadAdminUsers(), loadAdminReports()]);
     }).catch(function (ex) {
       toast(ex.message || 'Gagal mengubah status pengguna.', 'error');
+    }).then(function () {
+      busyButton(btn, false);
+    });
+  }
+
+  function handleRoleChange(id, btn) {
+    var u = findAdminUser(id);
+    if (!u || String(u.id) === String(state.user && state.user.id)) return;
+    var newRole = u.role === 'admin' ? 'user' : 'admin';
+    var msg = newRole === 'admin'
+      ? 'Jadikan ' + u.nama + ' (' + u.email + ') sebagai pengelola? Ia akan memiliki akses panel admin.'
+      : 'Jadikan ' + u.nama + ' (' + u.email + ') sebagai pengguna biasa? Akses panel adminnya akan hilang.';
+    if (!window.confirm(msg)) return;
+    busyButton(btn, true, 'Memproses...');
+    api('admin.users.update', { user_id: u.id, aksi: 'set_role', role: newRole }).then(function (res) {
+      toast(newRole === 'admin' ? 'Pengguna dijadikan pengelola.' : 'Pengelola dijadikan pengguna.', 'success');
+      state.adminUsers = state.adminUsers.map(function (x) { return String(x.id) === String(u.id) ? res : x; });
+      renderAdminUsers();
+      return loadAdminReports();
+    }).catch(function (ex) {
+      toast(ex.message || 'Gagal mengubah peran pengguna.', 'error');
     }).then(function () {
       busyButton(btn, false);
     });
@@ -4254,13 +4288,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     var activeTrx = d.trx.filter(function (t) { return !isDeletedTrx(t); });
     var balances = computeBalances(activeTrx);
     var source = d.showDeleted ? d.trx : activeTrx;
-    var rows = applyFilters(source, d.filters);
+    var ef = effectiveFilters(d.filters);
+    var rows = applyFilters(source, ef);
     var activeRows = rows.filter(function (t) { return !isDeletedTrx(t); });
     var sum = summarize(activeRows, balances, activeTrx);
     $('#d-sum-masuk').textContent = fmtRp(sum.masuk);
     $('#d-sum-keluar').textContent = fmtRp(sum.keluar);
     $('#d-sum-saldo').textContent = fmtSaldoAkhir(sum.saldoAkhir);
-    $('#d-sum-count').textContent = activeRows.length + ' transaksi · ' + periodLabel(d.filters) +
+    $('#d-sum-count').textContent = activeRows.length + ' transaksi · ' + periodLabel(ef) +
       (d.showDeleted ? ' · ' + (rows.length - activeRows.length) + ' terhapus' : '');
     $('#d-sum-current').textContent = 'Saldo terkini (semua data): ' + fmtRp(sum.saldoTerkini);
     $('#detail-sub').textContent = d.user.email;
@@ -4268,10 +4303,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     var pg = computePage(rows, state.detailPage, state.detailPageSize);
     state.detailPage = pg.page;
     renderRows($('#detail-table-body'), pg.slice, balances, {
-      actions: true, mode: 'admin', hasFilter: hasFilter(d.filters), startIndex: pg.start
+      actions: true, mode: 'admin', hasFilter: hasFilter(ef), startIndex: pg.start
     });
     renderCards($('#detail-cards'), pg.slice, balances, {
-      actions: true, mode: 'admin', hasFilter: hasFilter(d.filters), startIndex: pg.start
+      actions: true, mode: 'admin', hasFilter: hasFilter(ef), startIndex: pg.start
     });
     updatePager(DETAIL_PAGER, pg);
   }
@@ -4308,12 +4343,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     var d = state.adminDetail;
     var activeTrx = d.trx.filter(function (t) { return !isDeletedTrx(t); });
     var balances = computeBalances(activeTrx);
-    var rows = applyFilters(activeTrx, d.filters);
+    var ef = effectiveFilters(d.filters);
+    var rows = applyFilters(activeTrx, ef);
     return {
       rows: rows,
       balances: balances,
       sum: summarize(rows, balances, activeTrx),
-      meta: { nama: d.user.nama, period: periodLabel(d.filters) }
+      meta: { nama: d.user.nama, period: periodLabel(ef), lokasi: d.user.lokasi || '' }
     };
   }
 
@@ -4322,62 +4358,6 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     return currentUserExport();
   }
 
-  function exportAdminReportsPdf() {
-    var JsPDF = window.jspdf && window.jspdf.jsPDF;
-    if (!JsPDF) throw new Error('Library PDF belum termuat.');
-    var reports = state.adminReports || [];
-    var f = state.adminFilters || {};
-    var doc = new JsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-    var pageW = doc.internal.pageSize.getWidth();
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Ringkasan Laporan Semua Pengguna', 36, 40);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
-    doc.text('Filter: ' + (f.q || 'semua pengguna') + ' · ' + periodLabel({ from: f.from, to: f.to }), 36, 58);
-    var body = reports.map(function (r) {
-      return [r.nama, r.email, fmtRp(r.total_masuk), fmtRp(r.total_keluar), fmtRp(r.saldo_akhir), fmtNum(r.jumlah_transaksi), fmtDate(r.periode_awal) + ' - ' + fmtDate(r.periode_akhir)];
-    });
-    if (!body.length) body.push([{ content: 'Tidak ada data.', colSpan: 7, styles: { halign: 'center' } }]);
-    doc.autoTable({
-      startY: 76,
-      head: [['Pengguna', 'Surel', 'Total Masuk', 'Total Keluar', 'Saldo Akhir', 'Transaksi', 'Periode']],
-      body: body,
-      styles: { fontSize: 7, cellPadding: 3, overflow: 'linebreak' },
-      headStyles: { fillColor: [15, 118, 110], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7 },
-      columnStyles: {
-        0: { cellWidth: 66 },
-        1: { cellWidth: 92 },
-        2: { cellWidth: 58, halign: 'right' },
-        3: { cellWidth: 58, halign: 'right' },
-        4: { cellWidth: 62, halign: 'right' },
-        5: { cellWidth: 36, halign: 'right' },
-        6: { cellWidth: 'auto' }
-      },
-      margin: { left: 36, right: 36 }
-    });
-    doc.save('Ringkasan-Pengguna_' + stamp() + '.pdf');
-  }
-
-  function exportAdminReportsExcel() {
-    if (!window.XLSX) throw new Error('Library Excel belum termuat.');
-    var reports = state.adminReports || [];
-    var rows = reports.map(function (r) {
-      return {
-        'Pengguna': r.nama,
-        'Surel': r.email,
-        'Total Masuk': n(r.total_masuk),
-        'Total Keluar': n(r.total_keluar),
-        'Saldo Akhir': n(r.saldo_akhir),
-        'Transaksi': n(r.jumlah_transaksi),
-        'Periode Awal': r.periode_awal,
-        'Periode Akhir': r.periode_akhir,
-        'Terakhir Diperbarui': r.terakhir_diperbarui
-      };
-    });
-    var ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [{ wch: 24 }, { wch: 28 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 22 }];
-    var wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Ringkasan');
-    XLSX.writeFile(wb, 'Ringkasan-Pengguna_' + stamp() + '.xlsx');
-  }
 
   /* =========================================================
    * 12. Login, logout, boot
@@ -4784,18 +4764,6 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       admTimer = setTimeout(readAdminFilters, 250);
     }
     $('#adm-q').addEventListener('input', scheduleAdmin);
-    ['adm-from', 'adm-to', 'adm-jenis'].forEach(function (id) {
-      $('#' + id).addEventListener('change', readAdminFilters);
-    });
-    $('#btn-adm-reset').addEventListener('click', resetAdminFilters);
-    if ($('#btn-adm-export-pdf')) $('#btn-adm-export-pdf').addEventListener('click', function () {
-      try { exportAdminReportsPdf(); toast('File laporan sedang diunduh.', 'success'); }
-      catch (ex) { toast(ex.message || 'Export gagal.', 'error'); }
-    });
-    if ($('#btn-adm-export-excel')) $('#btn-adm-export-excel').addEventListener('click', function () {
-      try { exportAdminReportsExcel(); toast('File laporan sedang diunduh.', 'success'); }
-      catch (ex) { toast(ex.message || 'Export gagal.', 'error'); }
-    });
     $('#adm-table-body').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-detail]');
       if (btn) openAdminDetail(btn.getAttribute('data-detail'));
@@ -4806,6 +4774,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     $('#usr-table-body').addEventListener('click', function (e) {
       var bReset = e.target.closest('[data-usr-reset]');
       if (bReset) { openResetModal(bReset.getAttribute('data-usr-reset')); return; }
+      var bRole = e.target.closest('[data-usr-role]');
+      if (bRole) { handleRoleChange(bRole.getAttribute('data-usr-role'), bRole); return; }
       var bToggle = e.target.closest('[data-usr-toggle]');
       if (bToggle) { handleToggleUser(bToggle.getAttribute('data-usr-toggle'), bToggle); return; }
       var bDel = e.target.closest('[data-usr-del]');
