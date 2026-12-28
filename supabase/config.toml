@@ -1,0 +1,8 @@
+# Konfigurasi Supabase CLI untuk proyek migrasi CashFlow.
+# verify_jwt = false karena autentikasi memakai token sendiri di tabel `users`,
+# bukan Supabase Auth. Tanpa ini, semua panggilan dari frontend akan 401.
+
+project_id = "hiljbqeewippxbpuavdh"
+
+[functions.api]
+verify_jwt = false

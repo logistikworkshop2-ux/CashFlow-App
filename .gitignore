@@ -1,0 +1,11 @@
+# Rahasia — JANGAN pernah di-commit / di-push
+supabasekey.md
+
+# Alat lokal, cache, dan file OS
+.freebuff/
+.playwright-mcp/
+node_modules/
+*.log
+supabase/.temp/
+Thumbs.db
+.DS_Store

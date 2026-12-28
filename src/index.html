@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="CashFlow — catat pemasukan dan pengeluaran, lihat laporan, unduh PDF dan Excel.">
+    <title>CashFlow — Laporan Keuangan</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='21.5' font-size='14' font-weight='700' text-anchor='middle' fill='white' font-family='sans-serif'%3ECf%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- ============ LOGIN ============ -->
+<section id="view-login" class="view login-view">
+  <div class="login-art" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <article class="login-card">
+    <header class="login-brand">
+      <div class="login-logo" aria-hidden="true">Cf</div>
+      <span class="login-brand-name">CashFlow</span>
+    </header>
+    <h1 class="login-title">Masuk ke akun Anda</h1>
+    <form id="login-form" novalidate class="login-form">
+      <div class="login-field">
+        <label for="login-email">Surel</label>
+        <input id="login-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="nama@contoh.com" required aria-describedby="login-error">
+      </div>
+      <div class="login-field">
+        <div class="login-label-row">
+          <label for="login-password">Kata sandi</label>
+          <button type="button" id="forgot-link" class="login-forgot">Lupa kata sandi?</button>
+        </div>
+        <div class="pw-wrap">
+          <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required aria-describedby="login-error" class="pw-input">
+          <button id="toggle-password" type="button" data-target="login-password" aria-label="Tampilkan kata sandi" aria-pressed="false" class="pw-toggle">
+            <span id="toggle-password-icon" class="material-symbols-outlined" aria-hidden="true">visibility</span>
+          </button>
+        </div>
+      </div>
+      <p class="form-error hidden" id="login-error" role="alert"></p>
+      <button id="login-btn" type="submit" class="login-submit">Masuk</button>
+    </form>
+    <p class="login-switch">Belum punya akun? <button type="button" id="register-link" class="login-register">Daftar sekarang</button></p>
+  </article>
+</section>
+
+
+<!-- ============ APLIKASI PENGGUNA ============ -->
+<div id="view-app" class="view hidden">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">Cf</span>
+        <div><strong>CashFlow</strong><span>Laporan Keuangan</span></div>
+      </div>
+      <div class="user-chip">
+        <button class="profile-btn" id="user-profile-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-profile-menu">
+          <span class="avatar" id="user-avatar">U</span>
+          <span class="profile-meta"><strong id="user-name">Pengguna</strong><span>Pengguna</span></span>
+          <span class="profile-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="profile-menu hidden" id="user-profile-menu" role="menu" aria-label="Menu profil">
+          <button class="profile-menu-item" id="user-menu-password" type="button" role="menuitem">Ganti Kata Sandi</button>
+          <button class="profile-menu-item danger js-logout" type="button" role="menuitem">Keluar</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="summary-grid" aria-label="Ringkasan">
+      <article class="card stat stat-in">
+        <p class="stat-label">Total Masuk</p>
+        <p class="stat-value" id="sum-masuk">Rp 0</p>
+        <p class="stat-sub">Sesuai filter aktif</p>
+      </article>
+      <article class="card stat stat-out">
+        <p class="stat-label">Total Keluar</p>
+        <p class="stat-value" id="sum-keluar">Rp 0</p>
+        <p class="stat-sub">Sesuai filter aktif</p>
+      </article>
+      <article class="card stat stat-balance">
+        <p class="stat-label" title="Saldo berjalan pada baris terakhir hasil filter">Saldo Akhir</p>
+        <p class="stat-value" id="sum-saldo">Rp 0</p>
+        <p class="stat-sub" id="sum-count">0 transaksi ditampilkan</p>
+        <p class="stat-sub" id="sum-current">Saldo terkini (semua data): Rp 0</p>
+      </article>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2>Laporan Keuangan</h2>
+          <p class="muted" id="user-period-label">Semua periode</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-primary" id="btn-add" type="button">+ Tambah Transaksi</button>
+          <button class="btn btn-ghost" id="btn-export" type="button">Unduh Laporan</button>
+        </div>
+      </div>
+
+      <div class="filters" aria-label="Filter laporan">
+        <label class="field"><span>Dari Tanggal</span><input type="date" id="flt-from"></label>
+        <label class="field"><span>Sampai Tanggal</span><input type="date" id="flt-to"></label>
+        <label class="field">
+          <span>Jenis</span>
+          <select id="flt-jenis">
+            <option value="all">Semua</option>
+            <option value="masuk">Masuk</option>
+            <option value="keluar">Keluar</option>
+          </select>
+        </label>
+        <label class="field field-grow"><span>Cari Uraian</span><input type="search" id="flt-q" placeholder="Cari uraian..."></label>
+        <label class="field">
+          <span>Urutkan</span>
+          <select id="flt-sort">
+            <option value="desc">Tanggal terbaru</option>
+            <option value="asc">Tanggal terlama</option>
+          </select>
+        </label>
+        <div class="field field-reset"><span>&nbsp;</span><button class="btn btn-ghost" id="btn-reset-filter" type="button">Atur Ulang Filter</button></div>
+      </div>
+      <p class="filter-warning hidden" id="filter-warning" role="alert"></p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="num" scope="col">No</th>
+              <th scope="col">Tanggal</th>
+              <th scope="col">Uraian</th>
+              <th class="num" scope="col">Qty</th>
+              <th scope="col">Satuan</th>
+              <th class="num" scope="col">Harga</th>
+              <th class="num" scope="col">Masuk</th>
+              <th class="num" scope="col">Keluar</th>
+              <th class="num" scope="col">Saldo</th>
+              <th scope="col">Bukti</th>
+              <th class="center" scope="col">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="trx-table-body"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="user-pager" aria-label="Navigasi halaman tabel">
+        <p class="pager-info" id="page-info" aria-live="polite">Menampilkan 0–0 dari 0 transaksi</p>
+        <div class="pager-controls">
+          <label class="pager-size">Baris per halaman
+            <select id="page-size">
+              <option value="10">10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <button class="btn btn-ghost btn-sm" id="page-prev" type="button">‹ Sebelumnya</button>
+          <button class="btn btn-ghost btn-sm" id="page-next" type="button">Berikutnya ›</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ PANEL ADMIN ============ -->
+<div id="view-admin" class="view hidden">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">Cf</span>
+        <div><strong>CashFlow</strong><span>Panel Pengelola</span></div>
+      </div>
+      <div class="user-chip">
+        <button class="profile-btn" id="admin-profile-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="admin-profile-menu">
+          <span class="avatar" id="admin-avatar">A</span>
+          <span class="profile-meta"><strong id="admin-name">Pengelola</strong><span>Pengelola</span></span>
+          <span class="profile-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="profile-menu hidden" id="admin-profile-menu" role="menu" aria-label="Menu profil">
+          <button class="profile-menu-item" id="admin-menu-password" type="button" role="menuitem">Ganti Kata Sandi</button>
+          <button class="profile-menu-item danger js-logout" type="button" role="menuitem">Keluar</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="admin-bar" id="adm-tabs">
+      <div class="tabs" role="tablist" aria-label="Menu pengelola">
+        <button class="tab active" id="adm-tab-reports" type="button" role="tab" aria-selected="true" aria-controls="admin-list-panel" data-adm-tab="reports">Laporan Pengguna</button>
+        <button class="tab" id="adm-tab-users" type="button" role="tab" aria-selected="false" aria-controls="admin-users-panel" data-adm-tab="users">Kelola Pengguna</button>
+        <button class="tab" id="adm-tab-audit" type="button" role="tab" aria-selected="false" aria-controls="admin-audit-panel" data-adm-tab="audit">Log Aktivitas</button>
+      </div>
+    </div>
+    <section id="admin-list-panel">
+      <div class="panel-head page-head">
+        <div>
+          <h2>Monitoring Laporan Pengguna</h2>
+          <p class="muted" id="adm-reports-meta">Memuat data...</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-adm-export-pdf" type="button">Unduh Ringkasan PDF</button>
+          <button class="btn btn-ghost" id="btn-adm-export-excel" type="button">Unduh Ringkasan Excel</button>
+        </div>
+      </div>
+      <div class="card panel">
+        <div class="filters" aria-label="Filter pengguna">
+          <label class="field field-grow"><span>Cari Pengguna</span><input type="search" id="adm-q" placeholder="Nama atau email..."></label>
+          <label class="field"><span>Dari Tanggal</span><input type="date" id="adm-from"></label>
+          <label class="field"><span>Sampai Tanggal</span><input type="date" id="adm-to"></label>
+          <label class="field">
+            <span>Jenis</span>
+            <select id="adm-jenis">
+              <option value="all">Semua</option>
+              <option value="masuk">Masuk</option>
+              <option value="keluar">Keluar</option>
+            </select>
+          </label>
+          <div class="field field-reset"><span>&nbsp;</span><button class="btn btn-ghost" id="btn-adm-reset" type="button">Atur Ulang Filter</button></div>
+        </div>
+        <p class="filter-warning hidden" id="adm-filter-warning" role="alert"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Pengguna</th>
+                <th scope="col">Periode Data</th>
+                <th class="num" scope="col">Total Masuk</th>
+                <th class="num" scope="col">Total Keluar</th>
+                <th class="num" scope="col">Saldo Akhir</th>
+                <th class="num" scope="col">Transaksi</th>
+                <th scope="col">Terakhir Diperbarui</th>
+                <th class="center" scope="col">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="adm-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="admin-users-panel" class="hidden">
+      <div class="panel-head page-head">
+        <div>
+          <h2>Kelola Pengguna</h2>
+          <p class="muted" id="usr-meta">Memuat data...</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-primary" id="btn-add-user" type="button">+ Tambah Pengguna</button>
+        </div>
+      </div>
+      <div class="card panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Pengguna</th>
+                <th scope="col">Peran</th>
+                <th scope="col">Status</th>
+                <th scope="col">Dibuat</th>
+                <th class="center" scope="col">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="usr-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="admin-audit-panel" class="hidden">
+      <div class="panel-head page-head">
+        <div>
+          <h2>Log Aktivitas</h2>
+          <p class="muted" id="aud-meta">Memuat data...</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-audit-refresh" type="button">Muat Ulang</button>
+        </div>
+      </div>
+      <div class="card panel">
+        <div class="filters" aria-label="Filter log aktivitas">
+          <label class="field field-grow"><span>Cari Aktivitas</span><input type="search" id="aud-q" placeholder="Surel, aksi, target, atau detail..."></label>
+          <div class="field field-reset"><span>&nbsp;</span><button class="btn btn-ghost" id="btn-aud-reset" type="button">Atur Ulang</button></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Waktu</th>
+                <th scope="col">Aktor</th>
+                <th scope="col">Aksi</th>
+                <th scope="col">Target</th>
+                <th scope="col">Detail</th>
+              </tr>
+            </thead>
+            <tbody id="aud-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="admin-detail-panel" class="hidden">
+      <div class="panel-head page-head">
+        <div>
+          <button class="btn btn-ghost btn-sm" id="detail-back" type="button">← Kembali</button>
+          <h2 id="detail-title">Detail Pengguna</h2>
+          <p class="muted" id="detail-sub"></p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="d-btn-export" type="button">Unduh Laporan</button>
+        </div>
+      </div>
+
+      <section class="summary-grid" aria-label="Ringkasan pengguna">
+        <article class="card stat stat-in">
+          <p class="stat-label">Total Masuk</p>
+          <p class="stat-value" id="d-sum-masuk">Rp 0</p>
+          <p class="stat-sub">Sesuai filter aktif</p>
+        </article>
+        <article class="card stat stat-out">
+          <p class="stat-label">Total Keluar</p>
+          <p class="stat-value" id="d-sum-keluar">Rp 0</p>
+          <p class="stat-sub">Sesuai filter aktif</p>
+        </article>
+        <article class="card stat stat-balance">
+          <p class="stat-label" title="Saldo berjalan pada baris terakhir hasil filter">Saldo Akhir</p>
+          <p class="stat-value" id="d-sum-saldo">Rp 0</p>
+          <p class="stat-sub" id="d-sum-count">0 transaksi ditampilkan</p>
+          <p class="stat-sub" id="d-sum-current">Saldo terkini (semua data): Rp 0</p>
+        </article>
+      </section>
+
+      <div class="card panel">
+        <div class="filters" aria-label="Filter transaksi pengguna">
+          <label class="field"><span>Dari Tanggal</span><input type="date" id="d-from"></label>
+          <label class="field"><span>Sampai Tanggal</span><input type="date" id="d-to"></label>
+          <label class="field">
+            <span>Jenis</span>
+            <select id="d-jenis">
+              <option value="all">Semua</option>
+              <option value="masuk">Masuk</option>
+              <option value="keluar">Keluar</option>
+            </select>
+          </label>
+          <label class="field field-grow"><span>Cari Uraian</span><input type="search" id="d-q" placeholder="Cari uraian..."></label>
+          <label class="field">
+            <span>Urutkan</span>
+            <select id="d-sort">
+              <option value="desc">Tanggal terbaru</option>
+              <option value="asc">Tanggal terlama</option>
+            </select>
+          </label>
+          <div class="field field-reset"><span>&nbsp;</span><button class="btn btn-ghost" id="d-reset" type="button">Atur Ulang Filter</button></div>
+          <label class="field field-check"><span>&nbsp;</span><span class="check-line"><input type="checkbox" id="d-show-deleted"> Tampilkan yang dihapus</span></label>
+        </div>
+        <p class="filter-warning hidden" id="d-filter-warning" role="alert"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="num" scope="col">No</th>
+                <th scope="col">Tanggal</th>
+                <th scope="col">Uraian</th>
+                <th class="num" scope="col">Qty</th>
+                <th scope="col">Satuan</th>
+                <th class="num" scope="col">Harga</th>
+                <th class="num" scope="col">Masuk</th>
+                <th class="num" scope="col">Keluar</th>
+                <th class="num" scope="col">Saldo</th>
+                <th scope="col">Bukti</th>
+                <th class="center" scope="col">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="detail-table-body"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="detail-pager" aria-label="Navigasi halaman tabel detail">
+          <p class="pager-info" id="d-page-info" aria-live="polite">Menampilkan 0–0 dari 0 transaksi</p>
+          <div class="pager-controls">
+            <label class="pager-size">Baris per halaman
+              <select id="d-page-size">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+            <button class="btn btn-ghost btn-sm" id="d-page-prev" type="button">‹ Sebelumnya</button>
+            <button class="btn btn-ghost btn-sm" id="d-page-next" type="button">Berikutnya ›</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ MODAL TRANSAKSI ============ -->
+<div id="modal-trx" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="modal-title">Tambah Transaksi</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <form id="trx-form" novalidate aria-describedby="form-error">
+      <input type="hidden" id="f-id">
+      <div class="form-grid">
+        <label class="field">
+          <span>Tanggal</span>
+          <input type="date" id="f-tanggal" min="2000-01-01" max="2100-12-31" required>
+        </label>
+        <div class="type-toggle field-span" role="group" aria-label="Tipe transaksi">
+          <button class="btn btn-type btn-type-in active" id="btn-type-masuk" type="button" data-trx-type="masuk">Masuk</button>
+          <button class="btn btn-type btn-type-out" id="btn-type-keluar" type="button" data-trx-type="keluar">Keluar</button>
+        </div>
+        <label class="field field-span">
+          <span>Uraian</span>
+          <input type="text" id="f-uraian" maxlength="200" required placeholder="Contoh: Penjualan kopi kemasan">
+        </label>
+        <label class="field">
+          <span>Qty</span>
+          <input type="text" id="f-qty" inputmode="decimal" required placeholder="0">
+        </label>
+        <label class="field">
+          <span>Satuan</span>
+          <input type="text" id="f-satuan" list="satuan-list" required placeholder="pcs">
+        </label>
+        <label class="field">
+          <span>Harga</span>
+          <input type="text" id="f-harga" inputmode="decimal" required placeholder="0">
+        </label>
+        <label class="field field-span">
+          <span>Jumlah</span>
+          <input type="text" id="f-jumlah" inputmode="decimal" required placeholder="0">
+        </label>
+        <input type="hidden" id="f-masuk" value="0">
+        <input type="hidden" id="f-keluar" value="0">
+        <label class="field field-span">
+          <span>Bukti (opsional)</span>
+          <div class="bukti-picker">
+            <button type="button" class="btn btn-ghost" id="btn-bukti">Pilih Bukti</button>
+            <span class="bukti-name" id="f-bukti-name">Belum ada file dipilih</span>
+          </div>
+          <input type="file" id="f-bukti" accept="image/jpeg,image/png,application/pdf" class="hidden">
+        </label>
+      </div>
+      <p class="hint" id="f-bukti-info"></p>
+      <p class="form-error hidden" id="form-error"></p>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-close-modal>Batal</button>
+        <button class="btn btn-primary" type="submit" id="btn-save">Simpan</button>
+      </div>
+    </form>
+    <datalist id="satuan-list"></datalist>
+  </div>
+</div>
+
+<!-- ============ MODAL LIHAT BUKTI ============ -->
+<div id="modal-bukti-view" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bukti-view-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-lg">
+    <div class="modal-head">
+      <h2 id="bukti-view-title">Bukti Transaksi</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <div class="bukti-zoom-bar hidden" id="bukti-zoom-bar">
+      <button class="btn btn-ghost btn-sm" type="button" id="bukti-zoom-out" aria-label="Perkecil">−</button>
+      <span class="bukti-zoom-pct" id="bukti-zoom-pct">100%</span>
+      <button class="btn btn-ghost btn-sm" type="button" id="bukti-zoom-in" aria-label="Perbesar">+</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="bukti-zoom-reset">Sesuaikan</button>
+      <span class="bukti-zoom-hint">Roda mouse atau cubit untuk zoom. Seret gambar untuk geser.</span>
+    </div>
+    <div id="bukti-view-body" class="bukti-view-body" tabindex="0" aria-label="Isi bukti"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>Tutup</button>
+      <a class="btn btn-primary" id="btn-bukti-view-download" href="#" download>Unduh File</a>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL PILIH BUKTI ============ -->
+<div id="modal-bukti" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bukti-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-sm">
+    <div class="modal-head">
+      <h2 id="bukti-title">Pilih Bukti</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <div class="bukti-options">
+      <button class="btn btn-primary btn-block" type="button" id="btn-bukti-file">Pilih File</button>
+      <button class="btn btn-ghost btn-block" type="button" id="btn-bukti-camera">Kamera</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL PILIH FORMAT EXPORT ============ -->
+<div id="modal-export" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="export-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-sm">
+    <div class="modal-head">
+      <h2 id="export-title">Unduh Laporan</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <div class="bukti-options">
+      <button class="btn btn-primary btn-block" type="button" id="btn-export-pdf-choice">PDF</button>
+      <button class="btn btn-ghost btn-block" type="button" id="btn-export-excel-choice">Excel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL PRATINJAU PDF ============ -->
+<div id="modal-pdf-preview" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pdf-preview-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-lg">
+    <div class="modal-head">
+      <h2 id="pdf-preview-title">Pratinjau PDF</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <div id="pdf-preview-body" class="pdf-preview-body" tabindex="0" aria-label="Isi pratinjau PDF"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close-modal>Batal</button>
+      <button class="btn btn-primary" type="button" id="btn-pdf-download">Unduh PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL GANTI PASSWORD ============ -->
+<div id="modal-password" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="password-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-sm">
+    <div class="modal-head">
+      <h2 id="password-title">Ganti Kata Sandi</h2>
+      <button class="btn-icon" id="password-close" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <form id="password-form" novalidate aria-describedby="password-error">
+      <p class="hint" id="password-hint">Minimal 8 karakter dan berbeda dari kata sandi lama.</p>
+      <div class="form-grid form-grid-1">
+        <label class="field"><span>Kata Sandi Lama</span><div class="pw-wrap"><input type="password" id="p-old" autocomplete="current-password" required class="pw-input"><button type="button" class="pw-toggle" data-target="p-old" aria-label="Tampilkan kata sandi" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button></div></label>
+        <label class="field"><span>Kata Sandi Baru</span><div class="pw-wrap"><input type="password" id="p-new" autocomplete="new-password" required placeholder="Min. 8 karakter" class="pw-input"><button type="button" class="pw-toggle" data-target="p-new" aria-label="Tampilkan kata sandi" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button></div></label>
+      </div>
+      <p class="form-error hidden" id="password-error" role="alert"></p>
+      <div class="modal-foot">
+        <button class="btn btn-ghost hidden" id="btn-password-logout" type="button">Keluar</button>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost" id="btn-password-cancel" type="button" data-close-modal>Batal</button>
+        <button class="btn btn-primary" id="btn-password-save" type="submit">Simpan Kata Sandi</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ MODAL LUPA KATA SANDI ============ -->
+<div id="modal-forgot" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="forgot-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-sm">
+    <div class="modal-head">
+      <h2 id="forgot-title">Lupa Kata Sandi</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <form id="forgot-form" novalidate aria-describedby="forgot-error">
+      <p class="hint">Masukkan surel akun Anda. Setelah itu Anda dapat membuat kata sandi baru.</p>
+      <label class="field"><span>Surel</span><input type="email" id="forgot-email" autocomplete="email" required placeholder="nama@contoh.com"></label>
+      <p class="form-error hidden" id="forgot-error" role="alert"></p>
+      <p class="hint hidden" id="forgot-success"></p>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-close-modal>Batal</button>
+        <button class="btn btn-primary" id="forgot-btn" type="submit">Lanjut</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ MODAL DAFTAR AKUN ============ -->
+<div id="modal-register" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="register-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-sm">
+    <div class="modal-head">
+      <h2 id="register-title">Daftar Akun</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <form id="register-form" novalidate aria-describedby="register-error">
+      <p class="hint">Buat akun baru untuk mulai mencatat pemasukan dan pengeluaran.</p>
+      <div class="form-grid form-grid-1">
+        <label class="field"><span>Nama</span><input type="text" id="reg-nama" maxlength="100" autocomplete="name" required placeholder="Nama lengkap"></label>
+        <label class="field"><span>Surel</span><input type="email" id="reg-email" autocomplete="email" inputmode="email" required placeholder="nama@contoh.com"></label>
+        <label class="field"><span>Kata Sandi</span><div class="pw-wrap"><input type="password" id="reg-password" autocomplete="new-password" required placeholder="Min. 8 karakter" class="pw-input"><button type="button" class="pw-toggle" data-target="reg-password" aria-label="Tampilkan kata sandi" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button></div></label>
+      </div>
+      <p class="form-error hidden" id="register-error" role="alert"></p>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-close-modal>Batal</button>
+        <button class="btn btn-primary" id="register-btn" type="submit">Daftar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ MODAL ATUR ULANG KATA SANDI ============ -->
+<div id="modal-reset-password" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reset-password-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-sm">
+    <div class="modal-head">
+      <h2 id="reset-password-title">Atur Ulang Kata Sandi</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <form id="reset-password-form" novalidate aria-describedby="reset-password-error">
+      <p class="hint">Buat kata sandi baru untuk akun Anda.</p>
+      <div class="form-grid form-grid-1">
+        <label class="field"><span>Kata Sandi Baru</span><div class="pw-wrap"><input type="password" id="rp-new" autocomplete="new-password" required placeholder="Min. 8 karakter" class="pw-input"><button type="button" class="pw-toggle" data-target="rp-new" aria-label="Tampilkan kata sandi" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button></div></label>
+      </div>
+      <p class="form-error hidden" id="reset-password-error" role="alert"></p>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-close-modal>Batal</button>
+        <button class="btn btn-primary" id="rp-btn" type="submit">Simpan Kata Sandi</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<!-- ============ MODAL TAMBAH PENGGUNA ============ -->
+<div id="modal-user" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="user-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="user-title">Tambah Pengguna</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <form id="user-form" novalidate aria-describedby="user-error">
+      <div class="form-grid">
+        <label class="field">
+          <span>Nama</span>
+          <input type="text" id="u-nama" maxlength="100" required placeholder="Nama lengkap">
+        </label>
+        <label class="field">
+          <span>Surel</span>
+          <input type="email" id="u-email" autocomplete="off" required placeholder="nama@email.com">
+        </label>
+        <label class="field">
+          <span>Kata Sandi Awal</span>
+          <input type="text" id="u-password" autocomplete="off" required placeholder="Min. 8 karakter">
+        </label>
+      </div>
+      <p class="hint">Pengguna wajib mengganti kata sandi ini saat masuk pertama kali. Berikan kredensial lewat kanal aman.</p>
+      <p class="form-error hidden" id="user-error" role="alert"></p>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-close-modal>Batal</button>
+        <button class="btn btn-primary" id="btn-user-save" type="submit">Buat Pengguna</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ MODAL RESET PASSWORD PENGGUNA ============ -->
+<div id="modal-reset" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card modal-sm">
+    <div class="modal-head">
+      <h2 id="reset-title">Atur Ulang Kata Sandi</h2>
+      <button class="btn-icon" type="button" data-close-modal aria-label="Tutup">✕</button>
+    </div>
+    <form id="reset-form" novalidate aria-describedby="reset-error">
+      <p class="hint" id="reset-target"></p>
+      <label class="field"><span>Kata Sandi Baru</span><input type="text" id="r-password" autocomplete="off" required placeholder="Min. 8 karakter"></label>
+      <p class="hint">Semua sesi pengguna ini akan keluar dan ia wajib mengganti kata sandi saat masuk berikutnya.</p>
+      <p class="form-error hidden" id="reset-error" role="alert"></p>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-close-modal>Batal</button>
+        <button class="btn btn-primary" id="btn-reset-save" type="submit">Atur Ulang Kata Sandi</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>window.APP_CONFIG = { API_URL: "", DRIVE_URL: "", SUPABASE_ANON_KEY: "" };</script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" integrity="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js"></script>
+<script id="pdf-worker-src" type="text/plain">/*__PDF_WORKER__*/</script>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>
