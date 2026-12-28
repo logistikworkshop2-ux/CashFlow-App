@@ -397,7 +397,8 @@ td.saldo { font-weight: 700; }
 .trx-card-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
 .empty-card { padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; }
 .cell-user strong { display: block; font-weight: 700; }
-.cell-user span { font-size: .76rem; color: var(--muted); }
+.cell-user span { display: block; font-size: .76rem; color: var(--muted); }
+.cell-user .badge { display: inline-block; }
 td .btn-sm + .btn-sm { margin-left: 4px; }
 .bukti-link { display: inline-block; font: inherit; font-weight: 600; font-size: .8rem; color: var(--brand); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
 .bukti-link:hover { text-decoration: underline; }
@@ -558,3 +559,21 @@ button.bukti-link:focus-visible { outline: 2px solid var(--brand); outline-offse
 .row-deleted td { background: #fef2f2; color: #94a3b8; }
 .row-deleted td.col-uraian { color: #64748b; }
 .check-line { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: #334155; white-space: nowrap; }
+
+/* ---------- Menu aksi per baris (pengganti tombol manual) ---------- */
+.row-menu { position: relative; display: inline-block; }
+.row-menu-btn { min-width: 2rem; padding: 0 .45rem; font-size: 1.1rem; line-height: 1; }
+.row-menu-list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 40;
+  min-width: 150px; background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px; display: flex; flex-direction: column; gap: 2px;
+}
+.row-menu-list.hidden { display: none; }
+.row-menu-item {
+  text-align: left; background: transparent; border: 0; padding: 8px 10px; border-radius: 6px;
+  font-size: .85rem; cursor: pointer; color: var(--text, #0f172a); width: 100%;
+}
+.row-menu-item:hover { background: var(--hover, #f1f5f9); }
+.row-menu-item.danger { color: var(--danger, #dc2626); }
+.row-menu-item.danger:hover { background: rgba(220,38,38,.08); }
+.table-hint { font-size: .8rem; margin: 6px 0 2px; opacity: .8; }

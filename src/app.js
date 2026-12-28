@@ -163,9 +163,7 @@
   function currentMonthRange() {
     var s = wibTodayStr();
     var ym = s.slice(0, 7);
-    var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
-    var lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    return { from: ym + '-01', to: ym + '-' + pad2(lastDay) };
+    return { from: ym + '-01', to: s };
   }
   function defaultFilters() {
     // Filter tanggal dikosongkan secara visual; logika tabel tetap memakai
@@ -326,6 +324,7 @@
   }
 
   function clearSession() {
+    stopPolling();
     state.token = '';
     state.user = null;
     state.trx = [];
@@ -1005,6 +1004,15 @@
     if (sizeSel && String(sizeSel.value) !== String(pg.size)) sizeSel.value = String(pg.size);
   }
 
+  function menuItem(attr, id, label, cls) {
+    return '<button class="row-menu-item' + (cls ? ' ' + cls : '') + '" type="button" role="menuitem" ' + attr + '="' + esc(id) + '">' + esc(label) + '</button>';
+  }
+  function menuWrap(items) {
+    return '<div class="row-menu">' +
+      '<button class="btn btn-ghost btn-sm row-menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" data-menu-toggle>⋯</button>' +
+      '<div class="row-menu-list hidden" role="menu">' + items.join('') + '</div>' +
+      '</div>';
+  }
   function renderRows(tbody, rows, balances, opts) {
     if (!rows.length) {
       var msg = opts.hasFilter
@@ -1040,19 +1048,27 @@
       if (opts.actions) {
         var actHtml;
         if (opts.mode === 'admin') {
-          actHtml = deleted
-            ? '<button class="btn btn-ghost btn-sm" type="button" data-adm-restore="' + esc(t.id) + '">Pulihkan</button>'
-            : '<button class="btn btn-ghost btn-sm" type="button" data-adm-edit="' + esc(t.id) + '">Edit</button>' +
-              '<button class="btn btn-danger btn-sm" type="button" data-adm-del="' + esc(t.id) + '">Hapus</button>';
+          if (deleted) {
+            actHtml = menuWrap([
+              menuItem('data-adm-restore', t.id, 'Pulihkan', '')
+            ]);
+          } else {
+            actHtml = menuWrap([
+              menuItem('data-adm-edit', t.id, 'Edit', ''),
+              menuItem('data-adm-del', t.id, 'Hapus', 'danger')
+            ]);
+          }
         } else if (isLockedMonth(t.tanggal)) {
           actHtml = '<span class="lock-note" title="Transaksi bulan sebelumnya terkunci">Terkunci</span>';
         } else {
-          actHtml = '<button class="btn btn-ghost btn-sm" type="button" data-edit="' + esc(t.id) + '">Edit</button>' +
-            '<button class="btn btn-danger btn-sm" type="button" data-del="' + esc(t.id) + '">Hapus</button>';
+          actHtml = menuWrap([
+            menuItem('data-edit', t.id, 'Edit', ''),
+            menuItem('data-del', t.id, 'Hapus', 'danger')
+          ]);
         }
         cells.push('<td class="center nowrap">' + actHtml + '</td>');
       }
-      return '<tr' + (deleted ? ' class="row-deleted"' : '') + '>' + cells.join('') + '</tr>';
+      return '<tr' + (deleted ? ' class="row-deleted"' : '') + ' tabindex="0">' + cells.join('') + '</tr>';
     }).join('');
   }
 
@@ -1081,20 +1097,28 @@
       var actHtml = '';
       if (opts.actions) {
         if (opts.mode === 'admin') {
-          actHtml = deleted
-            ? '<button class="btn btn-ghost btn-sm" type="button" data-adm-restore="' + esc(t.id) + '">Pulihkan</button>'
-            : '<button class="btn btn-ghost btn-sm" type="button" data-adm-edit="' + esc(t.id) + '">Edit</button>' +
-              '<button class="btn btn-danger btn-sm" type="button" data-adm-del="' + esc(t.id) + '">Hapus</button>';
+          if (deleted) {
+            actHtml = menuWrap([
+              menuItem('data-adm-restore', t.id, 'Pulihkan', '')
+            ]);
+          } else {
+            actHtml = menuWrap([
+              menuItem('data-adm-edit', t.id, 'Edit', ''),
+              menuItem('data-adm-del', t.id, 'Hapus', 'danger')
+            ]);
+          }
         } else if (isLockedMonth(t.tanggal)) {
           actHtml = '<span class="lock-note" title="Transaksi bulan sebelumnya terkunci">Terkunci</span>';
         } else {
-          actHtml = '<button class="btn btn-ghost btn-sm" type="button" data-edit="' + esc(t.id) + '">Edit</button>' +
-            '<button class="btn btn-danger btn-sm" type="button" data-del="' + esc(t.id) + '">Hapus</button>';
+          actHtml = menuWrap([
+            menuItem('data-edit', t.id, 'Edit', ''),
+            menuItem('data-del', t.id, 'Hapus', 'danger')
+          ]);
         }
       }
       var u = safeBuktiUrl(t && t.bukti_url);
       var buktiHtml = u ? buktiLinkHtml(t, 'Lihat Bukti') : '<span class="dash">—</span>';
-      return '<article class="trx-card' + (deleted ? ' trx-card-deleted' : '') + '">' +
+      return '<article class="trx-card' + (deleted ? ' trx-card-deleted' : '') + '" tabindex="0">' +
         '<div class="trx-card-head">' +
           '<span class="trx-card-no">#' + (offset + i + 1) + '</span>' +
           '<span class="trx-card-date">' + esc(fmtDate(t.tanggal)) + '</span>' +
@@ -2269,22 +2293,18 @@
       var status = u.aktif
         ? '<span class="badge badge-on">Aktif</span>'
         : '<span class="badge badge-off">Nonaktif</span>';
-      var roleBtn = isSelf ? '' :
-        '<button class="btn btn-ghost btn-sm" type="button" data-usr-role="' + esc(u.id) + '">' +
-          (u.role === 'admin' ? 'Jadikan Pengguna' : 'Jadikan Pengelola') + '</button>';
-      var aksi;
-      if (isSelf) {
-        aksi = '<span class="dash">—</span>';
-      } else if (isUser) {
-        aksi = '<div class="row-actions">' + roleBtn +
-            '<button class="btn btn-ghost btn-sm" type="button" data-usr-reset="' + esc(u.id) + '">Atur Ulang Kata Sandi</button>' +
-            '<button class="btn btn-ghost btn-sm" type="button" data-usr-toggle="' + esc(u.id) + '">' +
-              (u.aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
-            '<button class="btn btn-danger btn-sm" type="button" data-usr-del="' + esc(u.id) + '">Hapus</button>' +
-          '</div>';
-      } else {
-        aksi = '<div class="row-actions">' + roleBtn + '</div>';
+      var items = [];
+      if (!isSelf) {
+        items.push(menuItem('data-usr-role', u.id, (u.role === 'admin' ? 'Jadikan Pengguna' : 'Jadikan Pengelola'), ''));
+        if (isUser) {
+          items.push(menuItem('data-usr-reset', u.id, 'Atur Ulang Kata Sandi', ''));
+          items.push(menuItem('data-usr-toggle', u.id, (u.aktif ? 'Nonaktifkan' : 'Aktifkan'), ''));
+          items.push(menuItem('data-usr-del', u.id, 'Hapus', 'danger'));
+        }
       }
+      var aksi = isSelf
+        ? '<span class="dash">—</span>'
+        : menuWrap(items);
       return '<tr>' +
         '<td class="cell-user"><strong>' + esc(u.nama) + '</strong>' +
           (u.lokasi ? '<span>' + esc(u.lokasi) + '</span>' : '<span class="dash">—</span>') +
@@ -2696,6 +2716,7 @@
     opts = opts || {};
     var u = state.user;
     if (!u) { showView('login'); return Promise.resolve(); }
+    startPolling();
     var p = opts.routePath ? parseRoutePath(opts.routePath) : null;
     if (u.role === 'admin') {
       $('#admin-name').textContent = u.nama;
@@ -2728,6 +2749,67 @@
       toast(ex.message || 'Gagal memuat data.', 'error');
     });
   }
+
+  /* =========================================================
+   * Polling real-time (latar belakang)
+   * ========================================================= */
+  var pollTimer = null;
+  var pollInFlight = false;
+  var POLL_MS = 20000;
+
+  function isAnyModalOpen() {
+    return (modalStack && modalStack.length > 0) ||
+      (document.body && document.body.classList.contains('modal-open'));
+  }
+
+  function isAdminDetailOpen() {
+    var el = $('#admin-detail-panel');
+    return !!el && !el.classList.contains('hidden');
+  }
+
+  function isUserTyping() {
+    var ae = document.activeElement;
+    if (!ae) return false;
+    var tag = String(ae.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select';
+  }
+
+  function refreshCurrentData() {
+    if (!state.token || !state.user) return;
+    if (document.hidden) return;
+    if (isAnyModalOpen()) return;
+    if (isUserTyping()) return;
+    if (pollInFlight) return;
+    pollInFlight = true;
+    var p;
+    try {
+      if (state.user.role === 'admin') {
+        if (isAdminDetailOpen()) p = refreshAdminDetail();
+        else if (state.adminTab === 'users') p = loadAdminUsers();
+        else if (state.adminTab === 'audit') p = loadAdminAudit();
+        else p = loadAdminReports();
+      } else {
+        p = loadUserData();
+      }
+    } catch (e) { pollInFlight = false; return; }
+    Promise.resolve(p).then(function () { pollInFlight = false; }, function () { pollInFlight = false; });
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(refreshCurrentData, POLL_MS);
+  }
+
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    pollInFlight = false;
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && state.token && state.user) {
+      refreshCurrentData();
+    }
+  });
 
   function boot() {
     bindEvents();
@@ -3027,6 +3109,161 @@
       var del = e.target.closest('[data-del]');
       if (del) handleDelete(del.getAttribute('data-del'), del);
     });
+
+    // Menu aksi per baris (⋯): buka/tutup dropdown
+    document.addEventListener('click', function (e) {
+      var toggle = e.target && e.target.closest ? e.target.closest('[data-menu-toggle]') : null;
+      if (toggle) {
+        e.stopPropagation();
+        var wrap = toggle.parentElement;
+        var list = wrap ? wrap.querySelector('.row-menu-list') : null;
+        if (!list) return;
+        var willOpen = list.classList.contains('hidden');
+        document.querySelectorAll('.row-menu-list').forEach(function (l) { l.classList.add('hidden'); });
+        document.querySelectorAll('[data-menu-toggle]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+        if (willOpen) { list.classList.remove('hidden'); toggle.setAttribute('aria-expanded', 'true'); }
+        return;
+      }
+      if (e.target && e.target.closest && e.target.closest('.row-menu-item')) {
+        document.querySelectorAll('.row-menu-list').forEach(function (l) { l.classList.add('hidden'); });
+        document.querySelectorAll('[data-menu-toggle]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+        return;
+      }
+      if (!(e.target && e.target.closest && e.target.closest('.row-menu'))) {
+        document.querySelectorAll('.row-menu-list').forEach(function (l) { l.classList.add('hidden'); });
+        document.querySelectorAll('[data-menu-toggle]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.row-menu-list').forEach(function (l) { l.classList.add('hidden'); });
+        document.querySelectorAll('[data-menu-toggle]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+      }
+    });
+
+    // Klik ganda pada baris tabel transaksi -> Edit
+    function dblEdit(tbody, attr, ctxSetter) {
+      if (!tbody) return;
+      tbody.addEventListener('dblclick', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.row-menu')) return;
+        var tr = e.target && e.target.closest ? e.target.closest('tr') : null;
+        if (!tr) return;
+        var btn = tr.querySelector('[' + attr + ']');
+        if (!btn) return;
+        var t = null;
+        if (attr === 'data-edit') t = state.trx.filter(function (x) { return x.id === btn.getAttribute(attr); })[0];
+        else t = (state.adminDetail ? state.adminDetail.trx : []).filter(function (x) { return x.id === btn.getAttribute(attr); })[0];
+        if (!t) return;
+        if (ctxSetter) state.adminEditCtx = { user_id: state.adminDetail.user.id };
+        else state.adminEditCtx = null;
+        openModal(t);
+      });
+    }
+    dblEdit($('#trx-table-body'), 'data-edit', false);
+    dblEdit($('#detail-table-body'), 'data-adm-edit', true);
+
+    // Klik ganda pada kartu (mobile)
+    function cardDbl(container, attr, ctxSetter) {
+      if (!container) return;
+      container.addEventListener('dblclick', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.row-menu')) return;
+        var card = e.target && e.target.closest ? e.target.closest('.trx-card') : null;
+        if (!card) return;
+        var btn = card.querySelector('[' + attr + ']');
+        if (!btn) return;
+        var t = null;
+        if (attr === 'data-edit') t = state.trx.filter(function (x) { return x.id === btn.getAttribute(attr); })[0];
+        else t = (state.adminDetail ? state.adminDetail.trx : []).filter(function (x) { return x.id === btn.getAttribute(attr); })[0];
+        if (!t) return;
+        if (ctxSetter) state.adminEditCtx = { user_id: state.adminDetail.user.id };
+        else state.adminEditCtx = null;
+        openModal(t);
+      });
+    }
+    cardDbl($('#trx-cards'), 'data-edit', false);
+    cardDbl($('#detail-cards'), 'data-adm-edit', true);
+
+    // Delegasi klik untuk kartu (mobile) agar menu aksi tetap berfungsi
+    function wireCardClicks(container, mode) {
+      if (!container) return;
+      container.addEventListener('click', function (e) {
+        var ed = e.target.closest('[data-edit]');
+        if (ed) { var t = state.trx.filter(function (x) { return x.id === ed.getAttribute('data-edit'); })[0]; if (t) { state.adminEditCtx = null; openModal(t); } return; }
+        var del = e.target.closest('[data-del]');
+        if (del) { handleDelete(del.getAttribute('data-del'), del); return; }
+        var aed = e.target.closest('[data-adm-edit]');
+        if (aed) { var d = state.adminDetail; if (!d) return; var t2 = d.trx.filter(function (x) { return x.id === aed.getAttribute('data-adm-edit'); })[0]; if (t2) { state.adminEditCtx = { user_id: d.user.id }; openModal(t2); } return; }
+        var adel = e.target.closest('[data-adm-del]');
+        if (adel) { handleAdminDelete(adel.getAttribute('data-adm-del'), adel); return; }
+        var arest = e.target.closest('[data-adm-restore]');
+        if (arest) { handleAdminRestore(arest.getAttribute('data-adm-restore'), arest); return; }
+      });
+    }
+    wireCardClicks($('#trx-cards'), 'user');
+    wireCardClicks($('#detail-cards'), 'admin');
+
+    // Klik kanan pada baris/kartu -> buka menu aksi (pengganti menu konteks browser)
+    function openRowMenu(row) {
+      var btn = row ? row.querySelector('[data-menu-toggle]') : null;
+      if (!btn) return;
+      btn.click();
+    }
+    function wireContextMenu(container) {
+      if (!container) return;
+      container.addEventListener('contextmenu', function (e) {
+        var row = e.target && e.target.closest ? (e.target.closest('tr') || e.target.closest('.trx-card')) : null;
+        if (!row) return;
+        e.preventDefault();
+        openRowMenu(row);
+      });
+    }
+    wireContextMenu($('#trx-table-body'));
+    wireContextMenu($('#detail-table-body'));
+    wireContextMenu($('#trx-cards'));
+    wireContextMenu($('#detail-cards'));
+
+    // Pintasan keyboard saat baris/kartu fokus
+    function findTrxFromRow(row) {
+      if (!row) return null;
+      var btn = row.querySelector('[data-edit]') || row.querySelector('[data-adm-edit]');
+      if (!btn) return null;
+      var id = btn.getAttribute('data-edit') || btn.getAttribute('data-adm-edit');
+      var isAdmin = !!btn.getAttribute('data-adm-edit');
+      var list = isAdmin ? (state.adminDetail ? state.adminDetail.trx : []) : state.trx;
+      return { trx: list.filter(function (x) { return x.id === id; })[0], isAdmin: isAdmin };
+    }
+    function wireKeydown(container, isAdmin) {
+      if (!container) return;
+      container.addEventListener('keydown', function (e) {
+        var row = e.target && (e.target.tagName === 'TR' || (e.target.classList && e.target.classList.contains('trx-card'))) ? e.target : null;
+        if (!row) return;
+        var info = findTrxFromRow(row);
+        if (e.key === 'Enter') {
+          if (info && info.trx) {
+            e.preventDefault();
+            if (info.isAdmin) state.adminEditCtx = { user_id: state.adminDetail.user.id };
+            else state.adminEditCtx = null;
+            openModal(info.trx);
+          }
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (info && info.trx) {
+            e.preventDefault();
+            if (info.isAdmin) handleAdminDelete(info.trx.id, row);
+            else handleDelete(info.trx.id, row);
+          }
+        } else if (e.key === 'r' || e.key === 'R') {
+          var restoreBtn = row.querySelector('[data-adm-restore]');
+          if (restoreBtn) {
+            e.preventDefault();
+            handleAdminRestore(restoreBtn.getAttribute('data-adm-restore'), restoreBtn);
+          }
+        }
+      });
+    }
+    wireKeydown($('#trx-table-body'), false);
+    wireKeydown($('#detail-table-body'), true);
+    wireKeydown($('#trx-cards'), false);
+    wireKeydown($('#detail-cards'), true);
 
     // Admin
     $('#adm-tab-reports').addEventListener('click', function () { setAdminTab('reports'); });
